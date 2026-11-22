@@ -1,34 +1,39 @@
-import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DEFAULT_LIST_TYPE } from '../constants/listCategories';
 import {
+  PhotoCleanupError,
+  PlaceDeletedWithOrphansError,
+} from '../api/placePhotos';
+import {
   CLEAN_MAP_STYLE,
   LOCATION_NOTICE_INSET,
+  MAP_FILTER_ALL,
+  MAP_FILTER_BAR_HEIGHT,
   MAP_DELTA,
 } from '../constants/mapConfig';
 import {
   DEFAULT_PLACE_TITLE,
   DELETE_PLACE_FAILURE,
   DELETE_PLACE_TITLE,
-  LOCATION_LOOKUP_FAILED,
-  LOCATION_UNAVAILABLE,
+  PLACE_DATE_FORMAT_ERROR,
+  PLACE_LABELS,
 } from '../constants/messages.mjs';
 import { formatPlaceDate, parsePlaceDate } from '../constants/placeDates.mjs';
-import { COLORS, FONT_SIZE, RADII, SPACING } from '../constants/theme';
+import { COLORS, RADII, SPACING } from '../constants/theme';
 import MapMarkers from './MapMarkers';
 import PlaceDetailsModal from './PlaceDetailsModal';
 import SavePlaceModal from './SavePlaceModal';
 import ConfirmDialog from './ConfirmDialog';
+import MapFilterBar from './MapFilterBar';
+import useMapLocation from '../hooks/useMapLocation';
 
 /**
  * @typedef {{
@@ -58,38 +63,6 @@ const EMPTY_MODAL_STATE = {
 };
 
 /**
- * @param {(available: boolean) => void} onLocationAvailabilityChange
- * @returns {Promise<import('react-native-maps').Region | null>}
- */
-async function getInitialRegion(onLocationAvailabilityChange) {
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== 'granted') {
-    onLocationAvailabilityChange(false);
-    return null;
-  }
-  if (!(await Location.hasServicesEnabledAsync())) {
-    onLocationAvailabilityChange(false);
-    return null;
-  }
-
-  onLocationAvailabilityChange(true);
-  const location = await Location.getCurrentPositionAsync();
-  return {
-    latitude: location.coords.latitude,
-    longitude: location.coords.longitude,
-    latitudeDelta: MAP_DELTA,
-    longitudeDelta: MAP_DELTA,
-  };
-}
-
-/** @param {unknown} error */
-function isLocationUnavailable(error) {
-  if (!(error instanceof Error)) return false;
-  return ('code' in error && error.code === 'ERR_CURRENT_LOCATION_IS_UNAVAILABLE')
-    || error.message.includes('unsatisfied device settings');
-}
-
-/**
  * @param {{
  *   savedPlaces: ReturnType<typeof import('../hooks/useSavedMarkers').default>,
  *   filters: { listType: string, progress: string },
@@ -113,12 +86,15 @@ export default function MapViewComponent({
   onLocationAvailabilityChange,
 }) {
   const insets = useSafeAreaInsets();
-  const [region, setRegion] = useState(
-    /** @type {import('react-native-maps').Region | null} */ (null)
-  );
   const mapRef = useRef(
     /** @type {import('react-native-maps').default | null} */ (null)
   );
+  const {
+    region,
+    setRegion,
+    locationNotice,
+    currentLocation,
+  } = useMapLocation(locationRequestId, onLocationAvailabilityChange);
   const {
     markers,
     listCategories,
@@ -132,84 +108,7 @@ export default function MapViewComponent({
     /** @type {number | null} */ (null)
   );
   const [saveError, setSaveError] = useState('');
-  const [locationNotice, setLocationNotice] = useState('');
   const [deleteConfirmationVisible, setDeleteConfirmationVisible] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    getInitialRegion(onLocationAvailabilityChange)
-      .then((initialRegion) => {
-        if (!isMounted) return;
-
-        if (initialRegion) {
-          setRegion(initialRegion);
-        } else {
-          setLocationNotice(LOCATION_UNAVAILABLE);
-        }
-      })
-      .catch((/** @type {unknown} */ error) => {
-        if (!isMounted) return;
-
-        if (isLocationUnavailable(error)) {
-          onLocationAvailabilityChange(false);
-          setLocationNotice(LOCATION_UNAVAILABLE);
-          return;
-        }
-
-        console.error('Failed to get the initial map location:', error);
-        setLocationNotice(LOCATION_LOOKUP_FAILED);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [onLocationAvailabilityChange]);
-
-  useEffect(() => {
-    if (!locationRequestId) return undefined;
-    let isMounted = true;
-
-    const centerOnUser = async () => {
-      try {
-        const { status } = await Location.getForegroundPermissionsAsync();
-        const servicesEnabled = status === 'granted'
-          && await Location.hasServicesEnabledAsync();
-        if (!isMounted) return;
-        onLocationAvailabilityChange(servicesEnabled);
-
-        if (!servicesEnabled) {
-          setLocationNotice(LOCATION_UNAVAILABLE);
-          return;
-        }
-
-        const location = await Location.getCurrentPositionAsync();
-        if (!isMounted) return;
-        setLocationNotice('');
-        mapRef.current?.animateToRegion({
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-          latitudeDelta: MAP_DELTA,
-          longitudeDelta: MAP_DELTA,
-        }, 650);
-      } catch (error) {
-        if (!isMounted) return;
-        if (isLocationUnavailable(error)) {
-          onLocationAvailabilityChange(false);
-          setLocationNotice(LOCATION_UNAVAILABLE);
-          return;
-        }
-
-        console.error('Failed to center the map on the current location:', error);
-        setLocationNotice(LOCATION_LOOKUP_FAILED);
-      }
-    };
-
-    void centerOnUser();
-    return () => {
-      isMounted = false;
-    };
-  }, [locationRequestId, onLocationAvailabilityChange]);
 
   /** @param {import('react-native-maps').LongPressEvent} event */
   const handleLongPress = (event) => {
@@ -235,6 +134,16 @@ export default function MapViewComponent({
       longitudeDelta: MAP_DELTA / 2,
     });
   }, [focusPlace]);
+
+  useEffect(() => {
+    if (!currentLocation) return;
+    mapRef.current?.animateToRegion({
+      latitude: currentLocation.coords.latitude,
+      longitude: currentLocation.coords.longitude,
+      latitudeDelta: MAP_DELTA,
+      longitudeDelta: MAP_DELTA,
+    }, 650);
+  }, [currentLocation]);
 
   /**
    * @param {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} marker
@@ -302,7 +211,7 @@ export default function MapViewComponent({
     try {
       await savedPlaces.updateSavedMarkerPhotos(modalState.markerId, photos);
     } catch (error) {
-      if (error instanceof Error && 'photosUpdated' in error && error.photosUpdated) {
+      if (error instanceof PhotoCleanupError) {
         setModalState((current) => ({ ...current, photos }));
       }
       throw error;
@@ -319,7 +228,7 @@ export default function MapViewComponent({
       setModalState((current) => ({ ...current, progress }));
     } catch (error) {
       console.error('Failed to update place progress:', error);
-      setSaveError('Could not update this place. Please try again.');
+      setSaveError(PLACE_LABELS.updateFailure);
     }
   };
 
@@ -330,41 +239,40 @@ export default function MapViewComponent({
 
   const handleSavePlace = () => {
     if (!modalState.coords) {
-      setSaveError('Select a location on the map before saving.');
+      setSaveError(PLACE_LABELS.selectLocation);
       return;
     }
     const visitedAt = parsePlaceDate(modalState.visitedAt);
     if (modalState.visitedAt.trim() && !visitedAt) {
-      setSaveError('Enter the date as DD.MM.YYYY.');
+      setSaveError(PLACE_DATE_FORMAT_ERROR);
       return;
     }
 
     try {
       const title = modalState.title.trim() || DEFAULT_PLACE_TITLE;
       if (modalState.markerId === null) {
-        addSavedMarker(
-          modalState.coords,
+        addSavedMarker({
+          coordinate: modalState.coords,
           title,
-          modalState.listType,
-          modalState.notes,
-          visitedAt
-        );
+          listType: modalState.listType,
+          notes: modalState.notes,
+          visitedAt,
+        });
       } else {
-        updateSavedMarker(
-          modalState.markerId,
-          modalState.coords,
+        updateSavedMarker(modalState.markerId, {
+          coordinate: modalState.coords,
           title,
-          modalState.listType,
-          modalState.photos,
-          modalState.progress,
-          modalState.notes,
-          visitedAt
-        );
+          listType: modalState.listType,
+          photos: modalState.photos,
+          progress: modalState.progress,
+          notes: modalState.notes,
+          visitedAt,
+        });
       }
       handleCloseModal();
     } catch (error) {
       console.error('Failed to save place:', error);
-      setSaveError('Could not save this place. Please try again.');
+      setSaveError(PLACE_LABELS.saveFailure);
     }
   };
 
@@ -382,9 +290,9 @@ export default function MapViewComponent({
       handleCloseModal();
     } catch (error) {
       console.error('Failed to delete place:', error);
-      if (error instanceof Error && 'placeDeleted' in error && error.placeDeleted) {
+      if (error instanceof PlaceDeletedWithOrphansError) {
         handleCloseModal();
-        Alert.alert('Place deleted', 'Some attached photo files could not be removed.');
+        Alert.alert(PLACE_LABELS.deletedTitle, PLACE_LABELS.photoFilesDeletedMessage);
       } else {
         setSaveError(DELETE_PLACE_FAILURE);
       }
@@ -409,56 +317,30 @@ export default function MapViewComponent({
       >
         <MapMarkers
           markers={markers.filter((marker) => (
-            (filters.listType === 'all' || marker.listType === filters.listType)
-            && (filters.progress === 'all' || marker.progress === filters.progress)
+            (filters.listType === MAP_FILTER_ALL || marker.listType === filters.listType)
+            && (filters.progress === MAP_FILTER_ALL || marker.progress === filters.progress)
           ))}
           listCategories={listCategories}
           onMarkerPress={handleMarkerPress}
         />
       </MapView>
-      <View style={[styles.filters, { top: insets.top + SPACING.sm }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <FilterChip
-            label="All lists"
-            selected={filters.listType === 'all'}
-            onPress={() => onFiltersChange({ ...filters, listType: 'all' })}
-          />
-          {listCategories.map((category) => (
-            <FilterChip
-              key={category.id}
-              label={category.label}
-              selected={filters.listType === category.id}
-              onPress={() => onFiltersChange({ ...filters, listType: category.id })}
-            />
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {[
-            { id: 'all', label: 'Any status' },
-            { id: 'unvisited', label: 'Not visited' },
-            { id: 'planned', label: 'Planned' },
-            { id: 'visited', label: 'Visited' },
-          ].map((option) => (
-            <FilterChip
-              key={option.id}
-              label={option.label}
-              selected={filters.progress === option.id}
-              onPress={() => onFiltersChange({ ...filters, progress: option.id })}
-            />
-          ))}
-        </ScrollView>
-      </View>
+      <MapFilterBar
+        filters={filters}
+        listCategories={listCategories}
+        onFiltersChange={onFiltersChange}
+        top={insets.top + SPACING.sm}
+      />
       <View
         pointerEvents="none"
         style={[styles.statusBarSurface, { height: insets.top }]}
       />
       {locationNotice ? (
-        <Text style={[styles.locationNotice, { top: insets.top + LOCATION_NOTICE_INSET + 74 }]}>
+        <Text style={[styles.locationNotice, { top: insets.top + LOCATION_NOTICE_INSET + MAP_FILTER_BAR_HEIGHT }]}>
           {locationNotice}
         </Text>
       ) : null}
       {loadError ? (
-        <Text style={[styles.loadError, { top: insets.top + LOCATION_NOTICE_INSET + 74 }]}>
+        <Text style={[styles.loadError, { top: insets.top + LOCATION_NOTICE_INSET + MAP_FILTER_BAR_HEIGHT }]}>
           {loadError}
         </Text>
       ) : null}
@@ -493,7 +375,7 @@ export default function MapViewComponent({
       <ConfirmDialog
         visible={deleteConfirmationVisible}
         title={DELETE_PLACE_TITLE}
-        message={`Remove "${modalState.title}" from your saved places?`}
+        message={PLACE_LABELS.deleteConfirmation(modalState.title)}
         onCancel={() => setDeleteConfirmationVisible(false)}
         onConfirm={confirmDeletePlace}
       />
@@ -504,32 +386,6 @@ export default function MapViewComponent({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   map: { flex: 1 },
-  filters: {
-    position: 'absolute',
-    left: SPACING.sm,
-    right: SPACING.sm,
-    gap: SPACING.xs,
-  },
-  filterChip: {
-    minHeight: 34,
-    justifyContent: 'center',
-    marginRight: SPACING.xs,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADII.pill,
-    backgroundColor: COLORS.white,
-    elevation: 2,
-  },
-  filterChipSelected: {
-    backgroundColor: COLORS.primaryContainer,
-  },
-  filterChipText: {
-    color: COLORS.textSecondary,
-    fontSize: FONT_SIZE.small,
-    fontWeight: '600',
-  },
-  filterChipTextSelected: {
-    color: COLORS.primary,
-  },
   statusBarSurface: {
     position: 'absolute',
     top: 0,
@@ -557,21 +413,3 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
   },
 });
-
-/**
- * @param {{ label: string, selected: boolean, onPress: () => void }} props
- */
-function FilterChip({ label, selected, onPress }) {
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[styles.filterChip, selected && styles.filterChipSelected]}
-    >
-      <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}

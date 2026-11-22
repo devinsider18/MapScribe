@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LIST_CATEGORIES } from '../constants/listCategories';
-import { ACTION_LABELS } from '../constants/messages.mjs';
+import { ACTION_LABELS, PLACE_LABELS } from '../constants/messages.mjs';
 import { COLORS, ICON_SIZE } from '../constants/theme';
 import DatePickerField from './DatePickerField';
 import { PLACE_PROGRESS, PLACE_PROGRESS_LABELS, PLACE_PROGRESS_ORDER } from '../constants/placeProgress.mjs';
@@ -93,11 +93,13 @@ export default function SavePlaceModal({
       >
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <Pressable style={styles.modalContent} onPress={(event) => event.stopPropagation()}>
-          <Text style={styles.modalTitle}>{isEditing ? 'Edit Place' : 'Save Place'}</Text>
+          <Text style={styles.modalTitle}>
+            {isEditing ? PLACE_LABELS.editTitle : PLACE_LABELS.saveTitle}
+          </Text>
           <Text style={styles.modalSubtitle}>
             {isEditing
-              ? 'Update the name or list for this place.'
-              : 'Add custom name and choose a list for this location.'}
+              ? PLACE_LABELS.editSubtitle
+              : PLACE_LABELS.saveSubtitle}
           </Text>
 
           <ScrollView
@@ -107,33 +109,33 @@ export default function SavePlaceModal({
           >
             <TextInput
               style={styles.input}
-              placeholder="Place name (e.g., Best Coffee)"
+              placeholder={PLACE_LABELS.titlePlaceholder}
               placeholderTextColor={COLORS.placeholder}
               value={title}
               onChangeText={onTitleChange}
               autoFocus={!isEditing}
             />
 
-            <Text style={styles.sectionLabel}>Personal note</Text>
+            <Text style={styles.sectionLabel}>{PLACE_LABELS.personalNote}</Text>
             <TextInput
-              accessibilityLabel="Personal note"
+              accessibilityLabel={PLACE_LABELS.personalNote}
               multiline
               numberOfLines={3}
-              placeholder="What should you remember about this place?"
+              placeholder={PLACE_LABELS.notesPlaceholder}
               placeholderTextColor={COLORS.placeholder}
               value={notes}
               onChangeText={onNotesChange}
               style={[styles.input, styles.notesInput]}
             />
-            <Text style={styles.sectionLabel}>Visit date (optional)</Text>
+            <Text style={styles.sectionLabel}>{PLACE_LABELS.visitDateOptional}</Text>
             <DatePickerField
-              label="Visit date"
+              label={PLACE_LABELS.visitDate}
               value={visitedAt}
               onChangeText={onVisitedAtChange}
               allowClear
             />
 
-            <Text style={styles.sectionLabel}>Select List</Text>
+            <Text style={styles.sectionLabel}>{PLACE_LABELS.selectList}</Text>
             <View style={styles.categoriesContainer}>
               {listCategories.map((category) => {
                 const isSelected = selectedListType === category.id;
@@ -173,7 +175,7 @@ export default function SavePlaceModal({
 
             {isEditing && onProgressChange ? (
               <View style={styles.progressSection}>
-                <Text style={styles.sectionLabel}>Progress</Text>
+                <Text style={styles.sectionLabel}>{PLACE_LABELS.progress}</Text>
                 <View style={styles.progressOptions}>
                   {PLACE_PROGRESS_ORDER.map((option) => (
                     <TouchableOpacity
@@ -226,7 +228,7 @@ export default function SavePlaceModal({
               onPress={onSave}
             >
               <Text style={styles.saveButtonText}>
-                {isEditing ? 'Save changes' : ACTION_LABELS.save}
+                {isEditing ? ACTION_LABELS.saveChanges : ACTION_LABELS.save}
               </Text>
             </TouchableOpacity>
           </View>

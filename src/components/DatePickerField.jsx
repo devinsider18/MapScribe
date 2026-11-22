@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { DATE_PICKER_LABELS } from '../constants/messages.mjs';
 import { formatPlaceDate, parsePlaceDate } from '../constants/placeDates.mjs';
 import { COLORS, ICON_SIZE } from '../constants/theme';
 import styles from './DatePickerField.styles';
@@ -43,12 +44,14 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
     setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1));
   };
 
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
   const monthTitle = new Intl.DateTimeFormat(undefined, {
     month: 'long',
     year: 'numeric',
   }).format(month);
-  const firstDayOffset = (new Date(month.getFullYear(), month.getMonth(), 1).getDay() + 6) % 7;
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const firstDayOffset = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const dayCells = [
     ...Array(firstDayOffset).fill(null),
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
@@ -57,11 +60,10 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
 
   /** @param {number} day */
   const selectDay = (day) => {
-    const date = new Date(month.getFullYear(), month.getMonth(), day);
     setSelectedDate([
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
+      year,
+      String(monthIndex + 1).padStart(2, '0'),
+      String(day).padStart(2, '0'),
     ].join('-'));
   };
 
@@ -80,7 +82,7 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
         style={styles.field}
       >
         <Text style={[styles.fieldText, !value && styles.placeholder]}>
-          {value || 'Select date'}
+          {value || DATE_PICKER_LABELS.selectDate}
         </Text>
         <MaterialIcons name="calendar-today" size={ICON_SIZE.small} color={COLORS.primary} />
       </TouchableOpacity>
@@ -95,12 +97,12 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
           <View style={styles.dialog}>
             <Text style={styles.dialogLabel}>{label}</Text>
             <Text style={styles.selectedDate}>
-              {selectedDate ? formatPlaceDate(selectedDate) : 'Select date'}
+              {selectedDate ? formatPlaceDate(selectedDate) : DATE_PICKER_LABELS.selectDate}
             </Text>
             <View style={styles.monthHeader}>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel="Previous month"
+                accessibilityLabel={DATE_PICKER_LABELS.previousMonth}
                 onPress={() => changeMonth(-1)}
                 style={styles.monthButton}
               >
@@ -109,7 +111,7 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
               <Text style={styles.monthTitle}>{monthTitle}</Text>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel="Next month"
+                accessibilityLabel={DATE_PICKER_LABELS.nextMonth}
                 onPress={() => changeMonth(1)}
                 style={styles.monthButton}
               >
@@ -122,11 +124,10 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
               ))}
               {dayCells.map((day, index) => {
                 if (!day) return <View key={`empty-${index}`} style={styles.dayCell} />;
-                const date = new Date(month.getFullYear(), month.getMonth(), day);
                 const isoDate = [
-                  date.getFullYear(),
-                  String(date.getMonth() + 1).padStart(2, '0'),
-                  String(date.getDate()).padStart(2, '0'),
+                  year,
+                  String(monthIndex + 1).padStart(2, '0'),
+                  String(day).padStart(2, '0'),
                 ].join('-');
                 const selected = selectedDate === isoDate;
                 return (
@@ -148,19 +149,19 @@ export default function DatePickerField({ label, value, onChangeText, allowClear
             <View style={styles.actions}>
               {allowClear && value ? (
                 <TouchableOpacity onPress={() => finish(null)} style={styles.actionButton}>
-                  <Text style={styles.actionText}>Clear</Text>
+                  <Text style={styles.actionText}>{DATE_PICKER_LABELS.clear}</Text>
                 </TouchableOpacity>
               ) : null}
               <View style={styles.actionSpacer} />
               <TouchableOpacity onPress={() => setVisible(false)} style={styles.actionButton}>
-                <Text style={styles.actionText}>Cancel</Text>
+                <Text style={styles.actionText}>{DATE_PICKER_LABELS.cancel}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 disabled={!selectedDate}
                 onPress={() => finish(selectedDate)}
                 style={[styles.confirmButton, !selectedDate && styles.disabledConfirmButton]}
               >
-                <Text style={styles.confirmText}>OK</Text>
+                <Text style={styles.confirmText}>{DATE_PICKER_LABELS.confirm}</Text>
               </TouchableOpacity>
             </View>
           </View>

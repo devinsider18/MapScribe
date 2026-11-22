@@ -1,6 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LIST_COLOR_OPTIONS } from '../constants/listColors.mjs';
+import { LIST_LABELS } from '../constants/messages.mjs';
 import { COLORS, FONT_SIZE, ICON_SIZE, RADII, SPACING } from '../constants/theme';
 
 /**
@@ -16,13 +17,13 @@ export default function ListColorPicker({ selectedColorId, onColorChange }) {
     <View style={styles.container}>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel="Use default list color"
+        accessibilityLabel={LIST_LABELS.defaultColor}
         accessibilityState={{ selected: selectedColorId === null }}
         onPress={() => onColorChange(null)}
         style={[styles.colorOption, selectedColorId === null && styles.selectedOption]}
       >
         <MaterialIcons name="format-color-reset" size={ICON_SIZE.medium} color={COLORS.textSecondary} />
-        <Text style={styles.defaultLabel}>Default</Text>
+        <Text style={styles.defaultLabel}>{LIST_LABELS.default}</Text>
       </TouchableOpacity>
       {LIST_COLOR_OPTIONS.map((option) => {
         const selected = selectedColorId === option.id;
@@ -30,7 +31,7 @@ export default function ListColorPicker({ selectedColorId, onColorChange }) {
           <TouchableOpacity
             key={option.id}
             accessibilityRole="button"
-            accessibilityLabel={`${option.label} list color`}
+            accessibilityLabel={LIST_LABELS.colorAccessibility(option.label)}
             accessibilityState={{ selected }}
             onPress={() => onColorChange(option)}
             style={[styles.colorOption, selected && styles.selectedOption]}

@@ -1,11 +1,17 @@
 import * as SQLite from 'expo-sqlite';
 import { DEFAULT_LIST_TYPE } from '../constants/listCategories';
 import { PLACE_PROGRESS } from '../constants/placeProgress.mjs';
+import { parseCustomListId } from '../constants/listIds.mjs';
+import {
+  DOMAIN_ERRORS,
+  EMPTY_LIST_DELETE_ERROR,
+} from '../constants/messages.mjs';
+import { withDatabaseError } from './databaseUtils.mjs';
 
 /** @typedef {import('../types/domain').Coordinate} Coordinate */
 /** @typedef {import('../types/domain').MarkerRow} MarkerRow */
 /** @typedef {import('../types/domain').SavedListRow} SavedListRow */
-/** @typedef {import('../types/domain').SavedTrip} SavedTrip */
+/** @typedef {import('../types/domain').TripStopRow} TripStopRow */
 /** @typedef {{ list_id: string, emoji: string }} ListIconOverride */
 /** @typedef {{ list_id: string, color: string, bg: string }} ListColorOverride */
 
@@ -13,8 +19,10 @@ const db = SQLite.openDatabaseSync('mapscribe.db');
 
 /** Initialize the SQLite schema and apply required migrations. */
 export function initDatabase() {
-  try {
+  return withDatabaseError('initialize database', () => {
     db.execSync(`
+      PRAGMA foreign_keys = ON;
+
       CREATE TABLE IF NOT EXISTS markers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         latitude REAL NOT NULL,
@@ -76,89 +84,58 @@ export function initDatabase() {
     if (!columns.some((column) => column.name === 'visitedAt')) {
       db.execSync('ALTER TABLE markers ADD COLUMN visitedAt TEXT;');
     }
-  } catch (error) {
-    console.error('Failed to initialize database:', error);
-    throw error;
-  }
+  });
 }
 
 /** @returns {MarkerRow[]} */
 export function getMarkers() {
-  try {
-    return db.getAllSync('SELECT * FROM markers');
-  } catch (error) {
-    console.error('Failed to fetch markers from database:', error);
-    throw error;
-  }
+  return withDatabaseError('fetch markers from database', () => (
+    db.getAllSync('SELECT * FROM markers')
+  ));
 }
 
 /**
- * @param {Coordinate} coordinate
- * @param {string} title
- * @param {string} [listType]
- * @param {string} [notes]
- * @param {string | null} [visitedAt]
+ * @param {Omit<import('../types/domain').SavedMarker, 'id'>} marker
  * @returns {number}
  */
-export function addMarkerToDb(
-  coordinate,
-  title,
-  listType = DEFAULT_LIST_TYPE,
-  notes = '',
-  visitedAt = null
-) {
-  try {
+export function addMarkerToDb(marker) {
+  return withDatabaseError('insert marker into database', () => {
     const result = db.runSync(
       'INSERT INTO markers (latitude, longitude, title, listType, notes, visitedAt) VALUES (?, ?, ?, ?, ?, ?);',
-      [coordinate.latitude, coordinate.longitude, title, listType, notes, visitedAt]
+      [
+        marker.coordinate.latitude,
+        marker.coordinate.longitude,
+        marker.title,
+        marker.listType,
+        marker.notes,
+        marker.visitedAt,
+      ]
     );
     return result.lastInsertRowId;
-  } catch (error) {
-    console.error('Failed to insert marker into database:', error);
-    throw error;
-  }
+  });
 }
 
 /**
- * @param {number} id
- * @param {Coordinate} coordinate
- * @param {string} title
- * @param {string} listType
- * @param {string[]} [photos]
- * @param {import('../types/domain').PlaceProgress} [progress]
- * @param {string} [notes]
- * @param {string | null} [visitedAt]
+ * @param {import('../types/domain').SavedMarker} marker
  */
-export function updateMarkerInDb(
-  id,
-  coordinate,
-  title,
-  listType,
-  photos = [],
-  progress = PLACE_PROGRESS.unvisited,
-  notes = '',
-  visitedAt = null
-) {
-  try {
+export function updateMarkerInDb(marker) {
+  return withDatabaseError('update marker in database', () => {
     const result = db.runSync(
       'UPDATE markers SET latitude = ?, longitude = ?, title = ?, listType = ?, photos = ?, progress = ?, notes = ?, visitedAt = ? WHERE id = ?;',
       [
-        coordinate.latitude,
-        coordinate.longitude,
-        title,
-        listType,
-        JSON.stringify(photos),
-        progress,
-        notes,
-        visitedAt,
-        id,
+        marker.coordinate.latitude,
+        marker.coordinate.longitude,
+        marker.title,
+        marker.listType,
+        JSON.stringify(marker.photos),
+        marker.progress,
+        marker.notes,
+        marker.visitedAt,
+        marker.id,
       ]
     );
-    if (result.changes === 0) throw new Error(`Saved place ${id} was not found.`);
-  } catch (error) {
-    console.error('Failed to update marker in database:', error);
-    throw error;
-  }
+    if (result.changes === 0) throw new Error(`Saved place ${marker.id} was not found.`);
+  });
 }
 
 /**
@@ -166,16 +143,13 @@ export function updateMarkerInDb(
  * @param {string[]} photos
  */
 export function updateMarkerPhotosInDb(id, photos) {
-  try {
+  return withDatabaseError('update saved place photos', () => {
     const result = db.runSync(
       'UPDATE markers SET photos = ? WHERE id = ?;',
       [JSON.stringify(photos), id]
     );
     if (result.changes === 0) throw new Error(`Saved place ${id} was not found.`);
-  } catch (error) {
-    console.error('Failed to update saved place photos:', error);
-    throw error;
-  }
+  });
 }
 
 /**
@@ -183,51 +157,39 @@ export function updateMarkerPhotosInDb(id, photos) {
  * @param {import('../types/domain').PlaceProgress} progress
  */
 export function updateMarkerProgressInDb(id, progress) {
-  try {
+  return withDatabaseError('update saved place progress', () => {
     const result = db.runSync(
       'UPDATE markers SET progress = ? WHERE id = ?;',
       [progress, id]
     );
     if (result.changes === 0) throw new Error(`Saved place ${id} was not found.`);
-  } catch (error) {
-    console.error('Failed to update saved place progress:', error);
-    throw error;
-  }
+  });
 }
 
 /** @param {number} id */
 export function deleteMarkerFromDb(id) {
-  try {
+  return withDatabaseError('delete marker from database', () => {
     db.withTransactionSync(() => {
       db.runSync('DELETE FROM trip_stops WHERE marker_id = ?;', [id]);
       const result = db.runSync('DELETE FROM markers WHERE id = ?;', [id]);
       if (result.changes === 0) throw new Error(`Saved place ${id} was not found.`);
     });
-  } catch (error) {
-    console.error('Failed to delete marker from database:', error);
-    throw error;
-  }
+  });
 }
 
 /** @returns {SavedListRow[]} */
 export function getSavedLists() {
-  try {
-    return db.getAllSync('SELECT id, name FROM saved_lists ORDER BY id;');
-  } catch (error) {
-    console.error('Failed to fetch saved lists from database:', error);
-    throw error;
-  }
+  return withDatabaseError('fetch saved lists from database', () => (
+    db.getAllSync('SELECT id, name FROM saved_lists ORDER BY id;')
+  ));
 }
 
 /** @param {string} name @returns {number} */
 export function addSavedListToDb(name) {
-  try {
+  return withDatabaseError('insert saved list into database', () => {
     const result = db.runSync('INSERT INTO saved_lists (name) VALUES (?);', [name]);
     return result.lastInsertRowId;
-  } catch (error) {
-    console.error('Failed to insert saved list into database:', error);
-    throw error;
-  }
+  });
 }
 
 /**
@@ -235,28 +197,28 @@ export function addSavedListToDb(name) {
  * @param {string} name
  */
 export function renameSavedListInDb(listId, name) {
-  try {
+  return withDatabaseError('rename saved list', () => {
+    const numericId = parseCustomListId(listId);
+    if (numericId === null) throw new Error(`Saved list ${listId} was not found.`);
     const result = db.runSync(
       'UPDATE saved_lists SET name = ? WHERE id = ?;',
-      [name, Number(listId.replace('custom_', ''))]
+      [name, numericId]
     );
     if (result.changes === 0) throw new Error(`Saved list ${listId} was not found.`);
-  } catch (error) {
-    console.error('Failed to rename saved list:', error);
-    throw error;
-  }
+  });
 }
 
 /** @param {string} listId */
 export function deleteEmptySavedListFromDb(listId) {
-  try {
-    const numericId = Number(listId.replace('custom_', ''));
+  return withDatabaseError('delete saved list', () => {
+    const numericId = parseCustomListId(listId);
+    if (numericId === null) throw new Error(`Saved list ${listId} was not found.`);
     const placeCount = db.getFirstSync(
       'SELECT COUNT(*) AS count FROM markers WHERE listType = ?;',
       [listId]
     );
     if (placeCount?.count > 0) {
-      throw new Error('Move or remove all places before deleting this list.');
+      throw new Error(EMPTY_LIST_DELETE_ERROR);
     }
 
     db.withTransactionSync(() => {
@@ -265,40 +227,18 @@ export function deleteEmptySavedListFromDb(listId) {
       const result = db.runSync('DELETE FROM saved_lists WHERE id = ?;', [numericId]);
       if (result.changes === 0) throw new Error(`Saved list ${listId} was not found.`);
     });
-  } catch (error) {
-    console.error('Failed to delete saved list:', error);
-    throw error;
-  }
+  });
 }
 
-/** @returns {SavedTrip[]} */
+/** @returns {TripStopRow[]} */
 export function getTrips() {
-  try {
-    const rows = db.getAllSync(`
+  return withDatabaseError('fetch trips from database', () => db.getAllSync(`
       SELECT trips.id, trips.name, trips.start_date, trips.end_date,
              trip_stops.marker_id, trip_stops.position
       FROM trips
       LEFT JOIN trip_stops ON trip_stops.trip_id = trips.id
       ORDER BY trips.id, trip_stops.position;
-    `);
-    const trips = new Map();
-    for (const row of rows) {
-      if (!trips.has(row.id)) {
-        trips.set(row.id, {
-          id: row.id,
-          name: row.name,
-          startDate: row.start_date,
-          endDate: row.end_date,
-          markerIds: [],
-        });
-      }
-      if (row.marker_id !== null) trips.get(row.id).markerIds.push(row.marker_id);
-    }
-    return [...trips.values()];
-  } catch (error) {
-    console.error('Failed to fetch trips from database:', error);
-    throw error;
-  }
+    `));
 }
 
 /**
@@ -308,49 +248,38 @@ export function getTrips() {
  * @returns {number}
  */
 export function addTripToDb(name, startDate, endDate) {
-  try {
+  return withDatabaseError('create trip', () => {
     const result = db.runSync(
       'INSERT INTO trips (name, start_date, end_date) VALUES (?, ?, ?);',
       [name, startDate, endDate]
     );
     return result.lastInsertRowId;
-  } catch (error) {
-    console.error('Failed to create trip:', error);
-    throw error;
-  }
+  });
 }
 
 /**
  * @param {number} tripId
- * @param {string} name
- * @param {string} startDate
- * @param {string} endDate
+ * @param {{ name: string, startDate: string, endDate: string }} trip
  */
-export function updateTripInDb(tripId, name, startDate, endDate) {
-  try {
+export function updateTripInDb(tripId, trip) {
+  return withDatabaseError('update trip', () => {
     const result = db.runSync(
       'UPDATE trips SET name = ?, start_date = ?, end_date = ? WHERE id = ?;',
-      [name, startDate, endDate, tripId]
+      [trip.name, trip.startDate, trip.endDate, tripId]
     );
     if (result.changes === 0) throw new Error(`Trip ${tripId} was not found.`);
-  } catch (error) {
-    console.error('Failed to update trip:', error);
-    throw error;
-  }
+  });
 }
 
 /** @param {number} tripId */
 export function deleteTripFromDb(tripId) {
-  try {
+  return withDatabaseError('delete trip', () => {
     db.withTransactionSync(() => {
       db.runSync('DELETE FROM trip_stops WHERE trip_id = ?;', [tripId]);
       const result = db.runSync('DELETE FROM trips WHERE id = ?;', [tripId]);
       if (result.changes === 0) throw new Error(`Trip ${tripId} was not found.`);
     });
-  } catch (error) {
-    console.error('Failed to delete trip:', error);
-    throw error;
-  }
+  });
 }
 
 /**
@@ -359,12 +288,12 @@ export function deleteTripFromDb(tripId) {
  */
 export function replaceTripStopsInDb(tripId, markerIds) {
   if (new Set(markerIds).size !== markerIds.length) {
-    throw new Error('A place can only appear once in a trip.');
+    throw new Error(DOMAIN_ERRORS.placeOnlyOnce);
   }
   if (!markerIds.every((markerId) => Number.isInteger(markerId) && markerId > 0)) {
-    throw new Error('Trip stops must reference saved places.');
+    throw new Error(DOMAIN_ERRORS.tripStopsMustReferencePlaces);
   }
-  try {
+  return withDatabaseError('update trip stops', () => {
     db.withTransactionSync(() => {
       if (!db.getFirstSync('SELECT id FROM trips WHERE id = ?;', [tripId])) {
         throw new Error(`Trip ${tripId} was not found.`);
@@ -382,20 +311,14 @@ export function replaceTripStopsInDb(tripId, markerIds) {
         );
       });
     });
-  } catch (error) {
-    console.error('Failed to update trip stops:', error);
-    throw error;
-  }
+  });
 }
 
 /** @returns {ListIconOverride[]} */
 export function getListIconOverrides() {
-  try {
-    return db.getAllSync('SELECT list_id, emoji FROM list_icon_overrides;');
-  } catch (error) {
-    console.error('Failed to fetch saved list icons from database:', error);
-    throw error;
-  }
+  return withDatabaseError('fetch saved list icons from database', () => (
+    db.getAllSync('SELECT list_id, emoji FROM list_icon_overrides;')
+  ));
 }
 
 /**
@@ -403,7 +326,7 @@ export function getListIconOverrides() {
  * @param {string | null} emoji
  */
 export function setListIconOverride(listId, emoji) {
-  try {
+  return withDatabaseError('update saved list icon in database', () => {
     if (emoji) {
       db.runSync(
         'INSERT INTO list_icon_overrides (list_id, emoji) VALUES (?, ?) ON CONFLICT(list_id) DO UPDATE SET emoji = excluded.emoji;',
@@ -412,20 +335,14 @@ export function setListIconOverride(listId, emoji) {
     } else {
       db.runSync('DELETE FROM list_icon_overrides WHERE list_id = ?;', [listId]);
     }
-  } catch (error) {
-    console.error('Failed to update saved list icon in database:', error);
-    throw error;
-  }
+  });
 }
 
 /** @returns {ListColorOverride[]} */
 export function getListColorOverrides() {
-  try {
-    return db.getAllSync('SELECT list_id, color, bg FROM list_color_overrides;');
-  } catch (error) {
-    console.error('Failed to fetch saved list colors from database:', error);
-    throw error;
-  }
+  return withDatabaseError('fetch saved list colors from database', () => (
+    db.getAllSync('SELECT list_id, color, bg FROM list_color_overrides;')
+  ));
 }
 
 /**
@@ -433,7 +350,7 @@ export function getListColorOverrides() {
  * @param {{ color: string, bg: string } | null} colors
  */
 export function setListColorOverride(listId, colors) {
-  try {
+  return withDatabaseError('update saved list color in database', () => {
     if (colors) {
       db.runSync(
         'INSERT INTO list_color_overrides (list_id, color, bg) VALUES (?, ?, ?) ON CONFLICT(list_id) DO UPDATE SET color = excluded.color, bg = excluded.bg;',
@@ -442,8 +359,5 @@ export function setListColorOverride(listId, colors) {
     } else {
       db.runSync('DELETE FROM list_color_overrides WHERE list_id = ?;', [listId]);
     }
-  } catch (error) {
-    console.error('Failed to update saved list color in database:', error);
-    throw error;
-  }
+  });
 }

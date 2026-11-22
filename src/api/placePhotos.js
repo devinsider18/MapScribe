@@ -1,11 +1,36 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import { PHOTO_LABELS } from '../constants/messages.mjs';
 
 const PLACE_PHOTO_DIRECTORY = 'place-photos/';
 const SUPPORTED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic']);
 
+export class PhotoCleanupError extends Error {
+  /** @param {unknown} cause */
+  constructor(cause) {
+    super(PHOTO_LABELS.updatedCleanupFailure, { cause });
+    this.name = 'PhotoCleanupError';
+  }
+}
+
+export class PlaceDeletedWithOrphansError extends PhotoCleanupError {
+  /** @param {unknown} cause */
+  constructor(cause) {
+    super(cause);
+    this.message = PHOTO_LABELS.deletedCleanupFailure;
+    this.name = 'PlaceDeletedWithOrphansError';
+  }
+}
+
+/** @param {'updated' | 'deleted'} action @param {unknown} cause */
+export function createPhotoCleanupError(action, cause) {
+  return action === 'deleted'
+    ? new PlaceDeletedWithOrphansError(cause)
+    : new PhotoCleanupError(cause);
+}
+
 function getPhotoDirectory() {
   if (!FileSystem.documentDirectory) {
-    throw new Error('Persistent photo storage is unavailable on this device.');
+    throw new Error(PHOTO_LABELS.storageUnavailable);
   }
 
   return `${FileSystem.documentDirectory}${PLACE_PHOTO_DIRECTORY}`;
@@ -54,7 +79,7 @@ export async function deletePlacePhotoFiles(photoUris) {
   );
   const failure = deletions.find((result) => result.status === 'rejected');
   if (failure) {
-    throw new Error('One or more saved place photos could not be deleted.', {
+    throw new Error(PHOTO_LABELS.deleteFilesFailure, {
       cause: failure.reason,
     });
   }

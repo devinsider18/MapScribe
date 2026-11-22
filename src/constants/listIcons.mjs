@@ -27,7 +27,6 @@ export const MAP_ICON_NAMES = [
 ];
 
 const MATERIAL_ICON_PREFIX = 'material-icon:';
-const FIRST_EMOJI_PATTERN = /(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?)*)/u;
 
 /** @param {MaterialIconName} iconName */
 export function encodeMaterialIcon(iconName) {
@@ -45,9 +44,4 @@ export function getMaterialIconName(value) {
 
   const iconName = value.slice(MATERIAL_ICON_PREFIX.length);
   return MAP_ICON_NAMES.find((name) => name === iconName) ?? null;
-}
-
-/** @param {string} value */
-export function getFirstEmoji(value) {
-  return FIRST_EMOJI_PATTERN.exec(value)?.[0] ?? '';
 }

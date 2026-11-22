@@ -12,6 +12,7 @@ import {
   getMaterialIconName,
   MAP_ICON_NAMES,
 } from '../constants/listIcons.mjs';
+import { LIST_LABELS } from '../constants/messages.mjs';
 
 /**
  * @param {{
@@ -38,7 +39,7 @@ export default function ListEmojiPicker({
             <TouchableOpacity
               key={iconName}
               accessibilityRole="button"
-              accessibilityLabel={`${iconName} map icon`}
+              accessibilityLabel={LIST_LABELS.iconAccessibility(iconName)}
               accessibilityState={{ selected: isSelected }}
               onPress={() => onEmojiChange(encodeMaterialIcon(iconName))}
               style={[styles.mapIconButton, isSelected && styles.mapIconButtonSelected]}
@@ -55,7 +56,7 @@ export default function ListEmojiPicker({
       <View style={styles.defaultRow}>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Use default list icon"
+          accessibilityLabel={LIST_LABELS.defaultIcon}
           onPress={() => onEmojiChange('')}
           style={styles.defaultButton}
         >

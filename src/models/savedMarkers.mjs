@@ -1,16 +1,21 @@
 import {
   DUPLICATE_LIST_NAME,
+  DOMAIN_ERRORS,
+  EMPTY_LIST_DELETE_ERROR,
   SAVED_PLACES_LOAD_ERROR,
 } from '../constants/messages.mjs';
 import { PLACE_PROGRESS } from '../constants/placeProgress.mjs';
 import { MAX_PLACE_PHOTOS } from '../constants/placePhotos.mjs';
 import { isValidPlaceDate } from '../constants/placeDates.mjs';
+import { makeCustomListId, parseCustomListId } from '../constants/listIds.mjs';
 
 /** @typedef {import('../types/domain').Coordinate} Coordinate */
 /** @typedef {import('../types/domain').MarkerRow} MarkerRow */
 /** @typedef {import('../types/domain').SavedListRow} SavedListRow */
 /** @typedef {import('../types/domain').SavedMarker} SavedMarker */
+/** @typedef {import('../types/domain').SavedMarkerDraft} SavedMarkerDraft */
 /** @typedef {import('../types/domain').SavedTrip} SavedTrip */
+/** @typedef {import('../types/domain').TripStopRow} TripStopRow */
 /** @typedef {import('../types/domain').SavedListCategory} SavedListCategory */
 /** @typedef {import('../types/domain').SavedMarkerStorage} SavedMarkerStorage */
 /** @typedef {import('../types/domain').SavedMarkersState} SavedMarkersState */
@@ -44,7 +49,7 @@ function createCustomListCategory(id, label) {
   const colorConfig = CUSTOM_LIST_COLORS[(id - 1) % CUSTOM_LIST_COLORS.length];
 
   return {
-    id: `custom_${id}`,
+    id: makeCustomListId(id),
     label,
     icon: 'folder',
     ...colorConfig,
@@ -57,8 +62,6 @@ function createCustomListCategory(id, label) {
  * @returns {SavedMarker[]}
  */
 export function loadSavedMarkers(storage, defaultListType) {
-  storage.initialize();
-
   return storage.getAll().map((marker) => {
     let photos = [];
     if (marker.photos) {
@@ -138,24 +141,38 @@ export function saveListColor(storage, listId, colors) {
  */
 export function createInitialSavedMarkersState(storage, defaultListType) {
   try {
-    return {
-      markers: loadSavedMarkers(storage, defaultListType),
-      customLists: loadCustomLists(storage),
-      trips: loadTrips(storage),
-      listIconOverrides: loadListIconOverrides(storage),
-      listColorOverrides: loadListColorOverrides(storage),
-      loadError: null,
-    };
+    return loadSavedState(storage, defaultListType);
   } catch {
-    return {
-      markers: [],
-      customLists: [],
-      trips: [],
-      listIconOverrides: {},
-      listColorOverrides: {},
-      loadError: SAVED_PLACES_LOAD_ERROR,
-    };
+    return createEmptySavedMarkersState(SAVED_PLACES_LOAD_ERROR);
   }
+}
+
+/**
+ * @param {SavedMarkerStorage} storage
+ * @param {string} defaultListType
+ * @returns {SavedMarkersState}
+ */
+export function loadSavedState(storage, defaultListType) {
+  return {
+    markers: loadSavedMarkers(storage, defaultListType),
+    customLists: loadCustomLists(storage),
+    trips: loadTrips(storage),
+    listIconOverrides: loadListIconOverrides(storage),
+    listColorOverrides: loadListColorOverrides(storage),
+    loadError: null,
+  };
+}
+
+/** @param {string} loadError @returns {SavedMarkersState} */
+export function createEmptySavedMarkersState(loadError) {
+  return {
+    markers: [],
+    customLists: [],
+    trips: [],
+    listIconOverrides: {},
+    listColorOverrides: {},
+    loadError,
+  };
 }
 
 /**
@@ -166,7 +183,7 @@ export function createInitialSavedMarkersState(storage, defaultListType) {
  */
 export function createSavedList(storage, name, reservedNames = []) {
   const trimmedName = name.trim();
-  if (!trimmedName) throw new Error('List name is required.');
+  if (!trimmedName) throw new Error(DOMAIN_ERRORS.listNameRequired);
 
   const existingNames = [
     ...storage.getLists().map((list) => list.name),
@@ -189,20 +206,19 @@ export function createSavedList(storage, name, reservedNames = []) {
 
 /**
  * @param {SavedMarkerStorage} storage
- * @param {string} listId
- * @param {string} name
- * @param {string[]} [reservedNames]
+ * @param {{ listId: string, name: string, reservedNames?: string[] }} options
  */
-export function renameSavedList(storage, listId, name, reservedNames = []) {
+export function renameSavedList(storage, { listId, name, reservedNames = [] }) {
   const trimmedName = name.trim();
-  if (!trimmedName) throw new Error('List name is required.');
+  if (!trimmedName) throw new Error(DOMAIN_ERRORS.listNameRequired);
 
   const lists = storage.getLists();
-  if (!lists.some((list) => `custom_${list.id}` === listId)) {
+  const numericId = parseCustomListId(listId);
+  if (numericId === null || !lists.some((list) => makeCustomListId(list.id) === listId)) {
     throw new Error(`Saved list ${listId} was not found.`);
   }
   const duplicate = [...lists
-    .filter((list) => `custom_${list.id}` !== listId)
+    .filter((list) => makeCustomListId(list.id) !== listId)
     .map((list) => list.name), ...reservedNames]
     .some((existingName) => existingName.localeCompare(
       trimmedName,
@@ -212,7 +228,7 @@ export function renameSavedList(storage, listId, name, reservedNames = []) {
   if (duplicate) throw new Error(DUPLICATE_LIST_NAME);
 
   storage.renameList(listId, trimmedName);
-  return createCustomListCategory(Number(listId.replace('custom_', '')), trimmedName);
+  return createCustomListCategory(numericId, trimmedName);
 }
 
 /**
@@ -222,14 +238,29 @@ export function renameSavedList(storage, listId, name, reservedNames = []) {
 export function deleteEmptySavedList(storage, listId) {
   const markers = storage.getAll();
   if (markers.some((marker) => marker.listType === listId)) {
-    throw new Error('Move or remove all places before deleting this list.');
+    throw new Error(EMPTY_LIST_DELETE_ERROR);
   }
   storage.deleteList(listId);
 }
 
 /** @param {SavedMarkerStorage} storage @returns {SavedTrip[]} */
 export function loadTrips(storage) {
-  return storage.getTrips?.() ?? [];
+  /** @type {TripStopRow[]} */
+  const rows = storage.getTrips?.() ?? [];
+  const trips = new Map();
+  for (const row of rows) {
+    if (!trips.has(row.id)) {
+      trips.set(row.id, {
+        id: row.id,
+        name: row.name,
+        startDate: row.start_date,
+        endDate: row.end_date,
+        markerIds: [],
+      });
+    }
+    if (row.marker_id !== null) trips.get(row.id).markerIds.push(row.marker_id);
+  }
+  return [...trips.values()];
 }
 
 /**
@@ -251,7 +282,7 @@ export function createSavedTrip(storage, trip) {
  */
 export function updateSavedTrip(storage, id, trip) {
   const updatedTrip = validateTrip(trip);
-  storage.updateTrip(id, updatedTrip.name, updatedTrip.startDate, updatedTrip.endDate);
+  storage.updateTrip(id, updatedTrip);
   return updatedTrip;
 }
 
@@ -263,7 +294,7 @@ export function updateSavedTrip(storage, id, trip) {
  */
 export function updateSavedTripStops(storage, tripId, markerIds) {
   if (new Set(markerIds).size !== markerIds.length) {
-    throw new Error('A place can only appear once in a trip.');
+    throw new Error(DOMAIN_ERRORS.placeOnlyOnce);
   }
   storage.setTripStops(tripId, markerIds);
   return markerIds;
@@ -280,15 +311,15 @@ export function deleteSavedTrip(storage, id) {
  */
 function validateTrip({ name, startDate, endDate }) {
   const trimmedName = name.trim();
-  if (!trimmedName) throw new Error('Trip name is required.');
+  if (!trimmedName) throw new Error(DOMAIN_ERRORS.tripNameRequired);
   if (!isValidPlaceDate(startDate) || !startDate) {
-    throw new Error('Enter a valid trip start date.');
+    throw new Error(DOMAIN_ERRORS.tripStartDateInvalid);
   }
   if (!isValidPlaceDate(endDate) || !endDate) {
-    throw new Error('Enter a valid trip end date.');
+    throw new Error(DOMAIN_ERRORS.tripEndDateInvalid);
   }
   if (endDate < startDate) {
-    throw new Error('Trip end date cannot be before its start date.');
+    throw new Error(DOMAIN_ERRORS.tripEndBeforeStart);
   }
   return { name: trimmedName, startDate, endDate };
 }
@@ -304,28 +335,22 @@ export function saveListIcon(storage, listId, emoji) {
 
 /**
  * @param {SavedMarkerStorage} storage
- * @param {Coordinate} coordinate
- * @param {string} title
- * @param {string} listType
- * @param {string[]} [photos]
- * @param {PlaceProgress} [progress]
- * @param {string} [notes]
- * @param {string | null} [visitedAt]
+ * @param {Omit<SavedMarker, 'id'>} markerDraft
  * @returns {SavedMarker}
  */
-export function saveMarkerToDatabase(
-  storage,
-  coordinate,
-  title,
-  listType,
-  photos = [],
-  progress = PLACE_PROGRESS.unvisited,
-  notes = '',
-  visitedAt = null
-) {
+export function saveMarkerToDatabase(storage, markerDraft) {
+  const {
+    coordinate,
+    title,
+    listType,
+    photos,
+    progress,
+    notes,
+    visitedAt,
+  } = markerDraft;
   validatePhotos(photos);
   validateVisitedAt(visitedAt);
-  const id = storage.insert(coordinate, title, listType, notes, visitedAt);
+  const id = storage.insert(markerDraft);
 
   return {
     id,
@@ -341,47 +366,34 @@ export function saveMarkerToDatabase(
 
 /**
  * @param {SavedMarkerStorage} storage
- * @param {number} id
- * @param {Coordinate} coordinate
- * @param {string} title
- * @param {string} listType
- * @param {string[]} [photos]
- * @param {PlaceProgress} [progress]
- * @param {string} [notes]
- * @param {string | null} [visitedAt]
+ * @param {SavedMarker} marker
  * @returns {SavedMarker}
  */
-export function updateSavedMarker(
-  storage,
-  id,
-  coordinate,
-  title,
-  listType,
-  photos = [],
-  progress = PLACE_PROGRESS.unvisited,
-  notes = '',
-  visitedAt = null
-) {
-  validatePhotos(photos);
-  validateVisitedAt(visitedAt);
-  storage.update(id, coordinate, title, listType, photos, progress, notes, visitedAt);
+export function updateSavedMarker(storage, marker) {
+  validatePhotos(marker.photos);
+  validateVisitedAt(marker.visitedAt);
+  storage.update(marker);
+  return marker;
+}
 
+/**
+ * @param {SavedMarker} existingMarker
+ * @param {SavedMarkerDraft} markerDraft
+ * @returns {SavedMarker}
+ */
+export function mergeSavedMarkerDraft(existingMarker, markerDraft) {
   return {
-    id,
-    coordinate,
-    title,
-    listType,
-    photos,
-    progress,
-    notes,
-    visitedAt,
+    ...existingMarker,
+    ...Object.fromEntries(
+      Object.entries(markerDraft).filter(([, value]) => value !== undefined)
+    ),
   };
 }
 
 /** @param {string | null} visitedAt */
 function validateVisitedAt(visitedAt) {
   if (visitedAt !== null && !isValidPlaceDate(visitedAt)) {
-    throw new Error('Enter a valid visit date.');
+    throw new Error(DOMAIN_ERRORS.visitDateInvalid);
   }
 }
 

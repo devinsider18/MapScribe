@@ -1,4 +1,5 @@
 import { Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { ACTION_LABELS } from '../constants/messages.mjs';
 import styles from './ConfirmDialog.styles';
 
 /**
@@ -15,7 +16,7 @@ export default function ConfirmDialog({
   visible,
   title,
   message,
-  confirmLabel = 'Delete',
+  confirmLabel = ACTION_LABELS.delete,
   onCancel,
   onConfirm,
 }) {
@@ -28,7 +29,7 @@ export default function ConfirmDialog({
           <Text style={styles.message}>{message}</Text>
           <View style={styles.actions}>
             <TouchableOpacity onPress={onCancel} style={styles.actionButton}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{ACTION_LABELS.cancel}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={onConfirm} style={styles.actionButton}>
               <Text style={styles.confirmText}>{confirmLabel}</Text>

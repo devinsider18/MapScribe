@@ -21,8 +21,29 @@ export const LIST_PANEL_LAYOUT = {
   cardCountTopGap: 3,
 };
 
+export const PANEL_DRAG_LAYOUT = {
+  startThreshold: 8,
+  dismissHeightRatio: 0.2,
+  minimumDismissDistance: 30,
+  minimumDismissVelocity: 0.8,
+};
+
+export const PANEL_ANIMATION = {
+  closeDuration: 240,
+  tabSwitchDuration: 150,
+};
+
+export const MAP_FILTER_ALL = 'all';
+export const PANEL_SPRING_CONFIG = {
+  damping: 26,
+  stiffness: 220,
+  mass: 0.9,
+  useNativeDriver: true,
+};
+
 export const BOTTOM_BAR_MIN_HEIGHT = 72;
 export const LOCATION_NOTICE_INSET = 12;
+export const MAP_FILTER_BAR_HEIGHT = 74;
 
 export const TAB_BAR_LAYOUT = {
   buttonWidth: 132,

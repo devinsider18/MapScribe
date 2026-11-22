@@ -11,6 +11,7 @@ import {
   loadListIconOverrides,
   loadListColorOverrides,
   loadSavedMarkers,
+  mergeSavedMarkerDraft,
   saveListIcon,
   saveListColor,
   saveMarkerToDatabase,
@@ -22,6 +23,7 @@ import {
   updateSavedMarkerProgress,
 } from '../src/models/savedMarkers.mjs';
 import { getNextPlaceProgress, PLACE_PROGRESS } from '../src/constants/placeProgress.mjs';
+import { makeCustomListId } from '../src/constants/listIds.mjs';
 
 function createStorage({
   markers = [],
@@ -57,9 +59,9 @@ function createStorage({
       if (error) throw error;
       return trips;
     },
-    insert(coordinate, title, listType, notes, visitedAt) {
+    insert(marker) {
       if (error) throw error;
-      this.inserted = { coordinate, title, listType, notes, visitedAt };
+      this.inserted = marker;
       return insertId;
     },
     insertList(name) {
@@ -80,9 +82,9 @@ function createStorage({
       this.insertedTrip = { name, startDate, endDate };
       return 4;
     },
-    updateTrip(id, name, startDate, endDate) {
+    updateTrip(id, trip) {
       if (error) throw error;
-      this.updatedTrip = { id, name, startDate, endDate };
+      this.updatedTrip = { id, ...trip };
     },
     deleteTrip(id) {
       if (error) throw error;
@@ -100,9 +102,9 @@ function createStorage({
       if (error) throw error;
       this.savedColor = { listId, colors };
     },
-    update(id, coordinate, title, listType, photos, progress, notes, visitedAt) {
+    update(marker) {
       if (error) throw error;
-      this.updated = { id, coordinate, title, listType, photos, progress, notes, visitedAt };
+      this.updated = marker;
     },
     updatePhotos(id, photos) {
       if (error) throw error;
@@ -135,6 +137,17 @@ test('loads saved markers and applies the default list to legacy rows', () => {
         visitedAt: '2024-06-10',
       },
     ],
+  });
+
+  test('loads saved markers without initializing storage', () => {
+    const storage = createStorage({
+      markers: [{ id: 8, latitude: 51.5, longitude: -0.1, title: 'Museum' }],
+    });
+    storage.initialize = () => {
+      throw new Error('schema initialization should not run during a read');
+    };
+
+    assert.equal(loadSavedMarkers(storage, 'want_to_go').length, 1);
   });
 
   assert.deepEqual(loadSavedMarkers(storage, 'want_to_go'), [
@@ -210,7 +223,7 @@ test('creates a custom list and returns its category for the app UI', () => {
   const storage = createStorage({ listInsertId: 7 });
 
   assert.deepEqual(createSavedList(storage, '  Coffee shops  '), {
-    id: 'custom_7',
+    id: makeCustomListId(7),
     label: 'Coffee shops',
     icon: 'folder',
     color: '#984061',
@@ -233,8 +246,8 @@ test('loads and persists emoji overrides for built-in or custom lists', () => {
   });
 
   assert.deepEqual(loadListIconOverrides(storage), { favorites: '🌟' });
-  saveListIcon(storage, 'custom_4', '☕');
-  assert.deepEqual(storage.savedIcon, { listId: 'custom_4', emoji: '☕' });
+  saveListIcon(storage, makeCustomListId(4), '☕');
+  assert.deepEqual(storage.savedIcon, { listId: makeCustomListId(4), emoji: '☕' });
 });
 
 test('loads, persists, and clears per-list color overrides', () => {
@@ -244,8 +257,8 @@ test('loads, persists, and clears per-list color overrides', () => {
   });
 
   assert.deepEqual(loadListColorOverrides(storage), { favorites: colors });
-  saveListColor(storage, 'custom_3', colors);
-  assert.deepEqual(storage.savedColor, { listId: 'custom_3', colors });
+  saveListColor(storage, makeCustomListId(3), colors);
+  assert.deepEqual(storage.savedColor, { listId: makeCustomListId(3), colors });
   saveListColor(storage, 'favorites', null);
   assert.deepEqual(storage.savedColor, { listId: 'favorites', colors: null });
 });
@@ -253,12 +266,22 @@ test('loads, persists, and clears per-list color overrides', () => {
 test('persists a marker before returning its map representation', () => {
   const storage = createStorage({ insertId: 12 });
   const coordinate = { latitude: 40.7, longitude: -74 };
-  const marker = saveMarkerToDatabase(storage, coordinate, 'Library', 'favorites');
+  const marker = saveMarkerToDatabase(storage, {
+    coordinate,
+    title: 'Library',
+    listType: 'favorites',
+    photos: [],
+    progress: PLACE_PROGRESS.unvisited,
+    notes: '',
+    visitedAt: null,
+  });
 
   assert.deepEqual(storage.inserted, {
     coordinate,
     title: 'Library',
     listType: 'favorites',
+    photos: [],
+    progress: PLACE_PROGRESS.unvisited,
     notes: '',
     visitedAt: null,
   });
@@ -277,7 +300,15 @@ test('persists a marker before returning its map representation', () => {
 test('does not return a saved marker when persistence fails', () => {
   const storage = createStorage({ error: new Error('disk error') });
 
-  assert.throws(() => saveMarkerToDatabase(storage, { latitude: 0, longitude: 0 }, 'Place', 'favorites'));
+  assert.throws(() => saveMarkerToDatabase(storage, {
+    coordinate: { latitude: 0, longitude: 0 },
+    title: 'Place',
+    listType: 'favorites',
+    photos: [],
+    progress: PLACE_PROGRESS.unvisited,
+    notes: '',
+    visitedAt: null,
+  }));
 });
 
 test('persists updated marker details before returning the updated marker', () => {
@@ -285,7 +316,16 @@ test('persists updated marker details before returning the updated marker', () =
   const coordinate = { latitude: 48.8, longitude: 2.3 };
 
   assert.deepEqual(
-    updateSavedMarker(storage, 12, coordinate, 'New title', 'favorites'),
+    updateSavedMarker(storage, {
+      id: 12,
+      coordinate,
+      title: 'New title',
+      listType: 'favorites',
+      photos: [],
+      progress: PLACE_PROGRESS.unvisited,
+      notes: '',
+      visitedAt: null,
+    }),
     {
       id: 12,
       coordinate,
@@ -309,11 +349,43 @@ test('persists updated marker details before returning the updated marker', () =
   });
 });
 
+test('merges only supplied marker draft fields and preserves explicit nulls', () => {
+  const existingMarker = {
+    id: 12,
+    coordinate: { latitude: 48.8, longitude: 2.3 },
+    title: 'Old title',
+    listType: 'favorites',
+    photos: ['file:///places/photo.jpg'],
+    progress: PLACE_PROGRESS.visited,
+    notes: 'Existing notes',
+    visitedAt: '2025-03-10',
+  };
+
+  assert.deepEqual(mergeSavedMarkerDraft(existingMarker, {
+    title: 'New title',
+    visitedAt: null,
+    photos: undefined,
+  }), {
+    ...existingMarker,
+    title: 'New title',
+    visitedAt: null,
+  });
+});
+
 test('does not return updated marker details when persistence fails', () => {
   const storage = createStorage({ error: new Error('disk error') });
 
   assert.throws(() => (
-    updateSavedMarker(storage, 12, { latitude: 0, longitude: 0 }, 'Place', 'favorites')
+    updateSavedMarker(storage, {
+      id: 12,
+      coordinate: { latitude: 0, longitude: 0 },
+      title: 'Place',
+      listType: 'favorites',
+      photos: [],
+      progress: PLACE_PROGRESS.unvisited,
+      notes: '',
+      visitedAt: null,
+    })
   ));
 });
 
@@ -354,19 +426,24 @@ test('rejects photo galleries that exceed the per-place limit', () => {
 
 test('renames custom lists and rejects names used by another list or built-in category', () => {
   const storage = createStorage({ lists: [{ id: 7, name: 'Coffee' }, { id: 8, name: 'Parks' }] });
-  assert.equal(renameSavedList(storage, 'custom_7', '  Cafes  ').label, 'Cafes');
-  assert.deepEqual(storage.renamedList, { listId: 'custom_7', name: 'Cafes' });
-  assert.throws(() => renameSavedList(storage, 'custom_7', 'Parks'), /already exists/);
-  assert.throws(() => renameSavedList(storage, 'custom_7', 'Favorites', ['Favorites']), /already exists/);
+  const listId = makeCustomListId(7);
+  assert.equal(renameSavedList(storage, { listId, name: '  Cafes  ' }).label, 'Cafes');
+  assert.deepEqual(storage.renamedList, { listId, name: 'Cafes' });
+  assert.throws(() => renameSavedList(storage, { listId, name: 'Parks' }), /already exists/);
+  assert.throws(() => renameSavedList(storage, {
+    listId,
+    name: 'Favorites',
+    reservedNames: ['Favorites'],
+  }), /already exists/);
 });
 
 test('only allows deleting empty custom lists', () => {
   const storage = createStorage({
-    markers: [{ id: 3, listType: 'custom_7' }],
+    markers: [{ id: 3, listType: makeCustomListId(7) }],
   });
-  assert.throws(() => deleteEmptySavedList(storage, 'custom_7'), /must be empty|all places/);
+  assert.throws(() => deleteEmptySavedList(storage, makeCustomListId(7)), /must be empty|all places/);
   assert.equal(storage.deletedListId, undefined);
-  deleteEmptySavedList(createStorage(), 'custom_7');
+  deleteEmptySavedList(createStorage(), makeCustomListId(7));
 });
 
 test('creates trips with validated date ranges and persists ordered stops', () => {
@@ -416,45 +493,79 @@ test('creates trips with validated date ranges and persists ordered stops', () =
 });
 
 test('loads saved trips from storage', () => {
-  const trips = [{
-    id: 2,
-    name: 'City break',
-    startDate: '2025-05-01',
-    endDate: '2025-05-02',
-    markerIds: [1, 5],
-  }];
-  assert.deepEqual(loadTrips(createStorage({ trips })), trips);
+  const trips = [
+    {
+      id: 2,
+      name: 'City break',
+      start_date: '2025-05-01',
+      end_date: '2025-05-02',
+      marker_id: 1,
+      position: 0,
+    },
+    {
+      id: 2,
+      name: 'City break',
+      start_date: '2025-05-01',
+      end_date: '2025-05-02',
+      marker_id: 5,
+      position: 1,
+    },
+    {
+      id: 3,
+      name: 'No stops',
+      start_date: '2025-06-01',
+      end_date: '2025-06-02',
+      marker_id: null,
+      position: null,
+    },
+  ];
+  assert.deepEqual(loadTrips(createStorage({ trips })), [
+    {
+      id: 2,
+      name: 'City break',
+      startDate: '2025-05-01',
+      endDate: '2025-05-02',
+      markerIds: [1, 5],
+    },
+    {
+      id: 3,
+      name: 'No stops',
+      startDate: '2025-06-01',
+      endDate: '2025-06-02',
+      markerIds: [],
+    },
+  ]);
 });
 
 test('persists place notes and validates optional visit dates', () => {
   const storage = createStorage({ insertId: 13 });
-  const marker = saveMarkerToDatabase(
-    storage,
-    { latitude: 0, longitude: 0 },
-    'Garden',
-    'want_to_go',
-    [],
-    undefined,
-    'Loved the old trees',
-    '2025-04-20'
-  );
+  const marker = saveMarkerToDatabase(storage, {
+    coordinate: { latitude: 0, longitude: 0 },
+    title: 'Garden',
+    listType: 'want_to_go',
+    photos: [],
+    progress: PLACE_PROGRESS.unvisited,
+    notes: 'Loved the old trees',
+    visitedAt: '2025-04-20',
+  });
   assert.equal(marker.notes, 'Loved the old trees');
   assert.equal(marker.visitedAt, '2025-04-20');
   assert.deepEqual(storage.inserted, {
     coordinate: { latitude: 0, longitude: 0 },
     title: 'Garden',
     listType: 'want_to_go',
+    photos: [],
+    progress: PLACE_PROGRESS.unvisited,
     notes: 'Loved the old trees',
     visitedAt: '2025-04-20',
   });
-  assert.throws(() => saveMarkerToDatabase(
-    storage,
-    { latitude: 0, longitude: 0 },
-    'Invalid',
-    'want_to_go',
-    [],
-    undefined,
-    '',
-    '2025-02-31'
-  ), /valid visit date/);
+  assert.throws(() => saveMarkerToDatabase(storage, {
+    coordinate: { latitude: 0, longitude: 0 },
+    title: 'Invalid',
+    listType: 'want_to_go',
+    photos: [],
+    progress: PLACE_PROGRESS.unvisited,
+    notes: '',
+    visitedAt: '2025-02-31',
+  }), /valid visit date/);
 });

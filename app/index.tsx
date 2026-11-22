@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import {
   Animated,
   Easing,
@@ -14,14 +14,28 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapViewComponent from '@/components/MapViewComponent';
 import SavedListsPanel from '@/components/SavedListsPanel';
+import SlidingPanel from '@/components/SlidingPanel';
 import TripsSection from '@/components/TripsSection';
 import useSavedMarkers from '@/hooks/useSavedMarkers';
 import {
   BOTTOM_BAR_MIN_HEIGHT,
   LIST_PANEL_LAYOUT,
+  MAP_FILTER_ALL,
+  PANEL_ANIMATION,
+  PANEL_DRAG_LAYOUT,
+  PANEL_SPRING_CONFIG,
   TAB_BAR_LAYOUT,
 } from '@/constants/mapConfig';
-import { COLORS, FONT_SIZE, ICON_SIZE, RADII, SPACING } from '@/constants/theme';
+import {
+  COLORS,
+  CONTROL_SIZE,
+  FONT_SIZE,
+  ICON_SIZE,
+  RADII,
+  SHADOWS,
+  SPACING,
+} from '@/constants/theme';
+import { APP_LABELS } from '@/constants/messages.mjs';
 
 type TabName = 'trips' | 'lists';
 type MaterialIconName = ComponentProps<typeof MaterialIcons>['name'];
@@ -36,7 +50,10 @@ export default function Page() {
   const [panelProgress] = useState(() => new Animated.Value(0));
   const [locationAvailable, setLocationAvailable] = useState(false);
   const [locationRequestId, setLocationRequestId] = useState(0);
-  const [mapFilters, setMapFilters] = useState({ listType: 'all', progress: 'all' });
+  const [mapFilters, setMapFilters] = useState({
+    listType: MAP_FILTER_ALL,
+    progress: MAP_FILTER_ALL,
+  });
   const [focusPlace, setFocusPlace] = useState<(SavedPlace & { focusKey: number }) | null>(null);
   const [bottomBarHeight, setBottomBarHeight] = useState(
     BOTTOM_BAR_MIN_HEIGHT + insets.bottom
@@ -56,58 +73,59 @@ export default function Page() {
     if (!panelVisible) return;
     Animated.spring(panelProgress, {
       toValue: 1,
-      damping: 26,
-      stiffness: 220,
-      mass: 0.9,
-      useNativeDriver: true,
+      ...PANEL_SPRING_CONFIG,
     }).start();
   }, [panelProgress, panelVisible]);
 
-  const closePanel = (afterClose?: () => void) => {
+  const closePanel = useCallback((afterClose?: () => void) => {
     panelProgress.stopAnimation();
-    Animated.timing(panelProgress, {
+    animatePanelTiming({
+      progress: panelProgress,
       toValue: 0,
-      duration: 240,
+      duration: PANEL_ANIMATION.closeDuration,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (!finished) return;
-      setPanelVisible(false);
-      afterClose?.();
+      onComplete: ({ finished }) => {
+        if (!finished) return;
+        setPanelVisible(false);
+        afterClose?.();
+      },
     });
-  };
+  }, [panelProgress]);
 
-  const handlePanelDragStart = () => {
+  const handlePanelDragStart = useCallback(() => {
     panelProgress.stopAnimation();
-  };
+  }, [panelProgress]);
 
-  const handlePanelDrag = (distance: number) => {
+  const handlePanelDrag = useCallback((distance: number) => {
     panelProgress.setValue(Math.max(0, Math.min(1, 1 - distance / Math.max(panelHeight, 1))));
-  };
+  }, [panelHeight, panelProgress]);
 
-  const handlePanelDragEnd = (distance: number, velocity: number) => {
-    if (distance > panelHeight * 0.2 || (distance > 30 && velocity > 0.8)) {
+  const handlePanelDragEnd = useCallback((distance: number, velocity: number) => {
+    if (
+      distance > panelHeight * PANEL_DRAG_LAYOUT.dismissHeightRatio
+      || (
+        distance > PANEL_DRAG_LAYOUT.minimumDismissDistance
+        && velocity > PANEL_DRAG_LAYOUT.minimumDismissVelocity
+      )
+    ) {
       closePanel();
       return;
     }
 
     Animated.spring(panelProgress, {
       toValue: 1,
-      damping: 26,
-      stiffness: 220,
-      mass: 0.9,
-      useNativeDriver: true,
+      ...PANEL_SPRING_CONFIG,
     }).start();
-  };
+  }, [closePanel, panelHeight, panelProgress]);
 
-  const openPanel = (tab: TabName) => {
+  const openPanel = useCallback((tab: TabName) => {
     setActiveTab(tab);
     panelProgress.stopAnimation();
     panelProgress.setValue(0);
     setPanelVisible(true);
-  };
+  }, [panelProgress]);
 
-  const handleTabPress = (tab: TabName) => {
+  const handleTabPress = useCallback((tab: TabName) => {
     if (activeTab === tab) {
       if (panelVisible) {
         closePanel();
@@ -123,29 +141,31 @@ export default function Page() {
     }
 
     panelProgress.stopAnimation();
-    Animated.timing(panelProgress, {
+    animatePanelTiming({
+      progress: panelProgress,
       toValue: 0,
-      duration: 150,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (!finished) return;
-      setActiveTab(tab);
-      panelProgress.setValue(0);
-      Animated.spring(panelProgress, {
-        toValue: 1,
-        damping: 26,
-        stiffness: 220,
-        mass: 0.9,
-        useNativeDriver: true,
-      }).start();
+      duration: PANEL_ANIMATION.tabSwitchDuration,
+      onComplete: ({ finished }) => {
+        if (!finished) return;
+        setActiveTab(tab);
+        panelProgress.setValue(0);
+        Animated.spring(panelProgress, {
+          toValue: 1,
+          ...PANEL_SPRING_CONFIG,
+        }).start();
+      },
     });
-  };
+  }, [activeTab, closePanel, openPanel, panelProgress, panelVisible]);
 
-  const handleFocusPlace = (place: SavedPlace) => {
-    setMapFilters({ listType: 'all', progress: 'all' });
+  const handleFocusPlace = useCallback((place: SavedPlace) => {
+    setMapFilters({ listType: MAP_FILTER_ALL, progress: MAP_FILTER_ALL });
     setFocusPlace({ ...place, focusKey: Date.now() });
     closePanel();
-  };
+  }, [closePanel]);
+
+  const handleFocusPlaceHandled = useCallback(() => {
+    setFocusPlace(null);
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -156,25 +176,15 @@ export default function Page() {
         filters={mapFilters}
         onFiltersChange={setMapFilters}
         focusPlace={focusPlace}
-        onFocusPlaceHandled={() => setFocusPlace(null)}
+        onFocusPlaceHandled={handleFocusPlaceHandled}
         locationRequestId={locationRequestId}
         onLocationAvailabilityChange={setLocationAvailable}
       />
       {listsVisible ? (
-        <Animated.View
-          style={[
-            styles.panelContainer,
-            {
-              top: panelTop,
-              bottom: bottomBarHeight,
-              transform: [{
-                translateY: panelProgress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [panelHeight, 0],
-                }),
-              }],
-            },
-          ]}
+        <SlidingPanel
+          top={panelTop}
+          progress={panelProgress}
+          bottomBarHeight={bottomBarHeight}
         >
           <SavedListsPanel
             savedPlaces={savedPlaces}
@@ -185,23 +195,13 @@ export default function Page() {
             onDrag={handlePanelDrag}
             onDragEnd={handlePanelDragEnd}
           />
-        </Animated.View>
+        </SlidingPanel>
       ) : null}
       {tripsVisible ? (
-        <Animated.View
-          style={[
-            styles.panelContainer,
-            {
-              top: panelTop,
-              bottom: bottomBarHeight,
-              transform: [{
-                translateY: panelProgress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [panelHeight, 0],
-                }),
-              }],
-            },
-          ]}
+        <SlidingPanel
+          top={panelTop}
+          progress={panelProgress}
+          bottomBarHeight={bottomBarHeight}
         >
           <TripsSection
             trips={savedPlaces.trips}
@@ -216,7 +216,7 @@ export default function Page() {
             onDrag={handlePanelDrag}
             onDragEnd={handlePanelDragEnd}
           />
-        </Animated.View>
+        </SlidingPanel>
       ) : null}
       <Animated.View
         style={[
@@ -229,8 +229,8 @@ export default function Page() {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={locationAvailable
-            ? 'Center map on current location'
-            : 'Current location unavailable'}
+            ? APP_LABELS.centerMap
+            : APP_LABELS.locationUnavailable}
           accessibilityState={{ disabled: !locationAvailable }}
           disabled={!locationAvailable}
           onPress={() => setLocationRequestId((current) => current + 1)}
@@ -256,13 +256,13 @@ export default function Page() {
         style={[styles.bottomBar, { paddingBottom: insets.bottom }]}
       >
         <TabButton
-          label="Trip plans"
+          label={APP_LABELS.trips}
           icon="event-note"
           active={activeTab === 'trips'}
           onPress={() => handleTabPress('trips')}
         />
         <TabButton
-          label="Lists"
+          label={APP_LABELS.lists}
           icon="bookmark-border"
           active={activeTab === 'lists'}
           onPress={() => handleTabPress('lists')}
@@ -302,27 +302,45 @@ function TabButton({
   );
 }
 
+type PanelTimingOptions = {
+  progress: Animated.Value;
+  toValue: number;
+  duration: number;
+  easing?: (value: number) => number;
+  onComplete: (result: { finished: boolean }) => void;
+};
+
+function animatePanelTiming({
+  progress,
+  toValue,
+  duration,
+  easing,
+  onComplete,
+}: PanelTimingOptions) {
+  Animated.timing(progress, {
+    toValue,
+    duration,
+    ...(easing ? { easing } : {}),
+    useNativeDriver: true,
+  }).start(onComplete);
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  panelContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
   },
   locationButtonPosition: {
     position: 'absolute',
     right: SPACING.lg,
   },
   locationButton: {
-    width: 48,
-    height: 48,
+    width: CONTROL_SIZE.locationButton,
+    height: CONTROL_SIZE.locationButton,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: RADII.pill,
     backgroundColor: COLORS.white,
-    elevation: 5,
+    elevation: SHADOWS.locationButton.elevation,
     shadowColor: COLORS.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,

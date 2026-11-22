@@ -64,6 +64,9 @@ export const SHADOWS = {
     radius: 12,
     elevation: 12,
   },
+  locationButton: {
+    elevation: 5,
+  },
 };
 
 export const RADII = {
@@ -109,6 +112,7 @@ export const CONTROL_SIZE = {
   iconButton: 44,
   actionButton: 40,
   listNameInputHeight: 52,
+  locationButton: 48,
 };
 
 export const MODAL_WIDTH = {

@@ -1,9 +1,9 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
   Alert,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -16,8 +16,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   copyPhotoToPlaceStorage,
   deletePlacePhotoFiles,
+  PhotoCleanupError,
 } from '../api/placePhotos';
 import { MAX_PLACE_PHOTOS } from '../constants/placePhotos.mjs';
+import { PHOTO_COUNT_LABEL, PHOTO_LABELS } from '../constants/messages.mjs';
 import { COLORS, FONT_SIZE, ICON_SIZE, RADII, SPACING } from '../constants/theme';
 
 /**
@@ -54,7 +56,7 @@ export default function PlacePhotoGallery({
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        throw new Error('Photo access permission was not granted.');
+        throw new Error(PHOTO_LABELS.permissionDenied);
       }
 
       const picker = source === 'camera'
@@ -80,17 +82,17 @@ export default function PlacePhotoGallery({
       }
     } catch (error) {
       console.error(`Failed to add a place photo using ${source}:`, error);
-      setErrorMessage('Could not add this photo. Please try again.');
+      setErrorMessage(PHOTO_LABELS.addFailure);
     } finally {
       setBusy(false);
     }
   };
 
   const requestPhotoSource = () => {
-    Alert.alert('Add photo', 'Choose where to get a photo.', [
-      { text: 'Photo library', onPress: () => addPhoto('library') },
-      { text: 'Camera', onPress: () => addPhoto('camera') },
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(PHOTO_LABELS.addTitle, PHOTO_LABELS.chooseSource, [
+      { text: PHOTO_LABELS.library, onPress: () => addPhoto('library') },
+      { text: PHOTO_LABELS.camera, onPress: () => addPhoto('camera') },
+      { text: PHOTO_LABELS.cancel, style: 'cancel' },
     ]);
   };
 
@@ -106,9 +108,9 @@ export default function PlacePhotoGallery({
     } catch (error) {
       console.error('Failed to remove a place photo:', error);
       setErrorMessage(
-        error instanceof Error && 'photosUpdated' in error && error.photosUpdated
-        ? 'Photo removed, but its local file could not be cleaned up.'
-        : 'Could not remove this photo. Please try again.'
+        error instanceof PhotoCleanupError
+        ? PHOTO_LABELS.removedCleanupFailure
+        : PHOTO_LABELS.removeFailure
       );
     } finally {
       setBusy(false);
@@ -118,7 +120,7 @@ export default function PlacePhotoGallery({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.label}>Photos ({photos.length}/{MAX_PLACE_PHOTOS})</Text>
+        <Text style={styles.label}>{PHOTO_COUNT_LABEL(photos.length, MAX_PLACE_PHOTOS)}</Text>
         {editable && onPhotosChange && photos.length < MAX_PLACE_PHOTOS ? (
           <TouchableOpacity
             accessibilityRole="button"
@@ -127,7 +129,7 @@ export default function PlacePhotoGallery({
             style={styles.addButton}
           >
             <MaterialIcons name="add-a-photo" size={ICON_SIZE.small} color={COLORS.primary} />
-            <Text style={styles.addButtonLabel}>Add</Text>
+            <Text style={styles.addButtonLabel}>{PHOTO_LABELS.add}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -138,7 +140,7 @@ export default function PlacePhotoGallery({
             <View key={uri} style={styles.photoItem}>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel="Open photo"
+                accessibilityLabel={PHOTO_LABELS.open}
                 onPress={() => setViewingPhoto(uri)}
               >
                 <Image source={{ uri }} style={styles.thumbnail} />
@@ -146,7 +148,8 @@ export default function PlacePhotoGallery({
               {editable && onPhotosChange ? (
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityLabel="Remove photo"
+                  accessibilityLabel={PHOTO_LABELS.remove}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   disabled={busy}
                   onPress={() => removePhoto(uri)}
                   style={styles.removeButton}
@@ -157,7 +160,7 @@ export default function PlacePhotoGallery({
             </View>
           ))}
         </ScrollView>
-      ) : editable ? null : <Text style={styles.emptyMessage}>No photos added yet.</Text>}
+      ) : editable ? null : <Text style={styles.emptyMessage}>{PHOTO_LABELS.empty}</Text>}
       {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
 
       <Modal
@@ -173,7 +176,7 @@ export default function PlacePhotoGallery({
           ) : null}
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Close photo"
+            accessibilityLabel={PHOTO_LABELS.close}
             onPress={() => setViewingPhoto(null)}
             style={[styles.closeViewer, { top: Math.max(insets.top, SPACING.widest) }]}
           >

@@ -33,9 +33,23 @@ export type SavedMarker = {
   visitedAt: string | null;
 };
 
+export type SavedMarkerDraft = Partial<Omit<SavedMarker, 'id'>>;
+
+export type NewSavedMarkerDraft = Pick<SavedMarker, 'coordinate' | 'title' | 'listType'>
+  & Partial<Pick<SavedMarker, 'photos' | 'progress' | 'notes' | 'visitedAt'>>;
+
 export type SavedListRow = {
   id: number;
   name: string;
+};
+
+export type TripStopRow = {
+  id: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  marker_id: number | null;
+  position: number | null;
 };
 
 export type SavedListCategory = {
@@ -61,19 +75,16 @@ export type SavedMarkerStorage = {
   getLists: () => SavedListRow[];
   getListIconOverrides?: () => { list_id: string; emoji: string }[];
   getListColorOverrides?: () => { list_id: string; color: string; bg: string }[];
-  getTrips?: () => SavedTrip[];
-  insert: (
-    coordinate: Coordinate,
-    title: string,
-    listType: string,
-    notes: string,
-    visitedAt: string | null
-  ) => number;
+  getTrips?: () => TripStopRow[];
+  insert: (marker: Omit<SavedMarker, 'id'>) => number;
   insertList: (name: string) => number;
   renameList: (listId: string, name: string) => void;
   deleteList: (listId: string) => void;
   insertTrip: (name: string, startDate: string, endDate: string) => number;
-  updateTrip: (id: number, name: string, startDate: string, endDate: string) => void;
+  updateTrip: (
+    id: number,
+    trip: { name: string; startDate: string; endDate: string }
+  ) => void;
   deleteTrip: (id: number) => void;
   setTripStops: (tripId: number, markerIds: number[]) => void;
   setListIcon: (listId: string, emoji: string | null) => void;
@@ -81,16 +92,7 @@ export type SavedMarkerStorage = {
     listId: string,
     colors: { color: string; bg: string } | null
   ) => void;
-  update: (
-    id: number,
-    coordinate: Coordinate,
-    title: string,
-    listType: string,
-    photos: string[],
-    progress: PlaceProgress,
-    notes: string,
-    visitedAt: string | null
-  ) => void;
+  update: (marker: SavedMarker) => void;
   updatePhotos: (id: number, photos: string[]) => void;
   updateProgress: (id: number, progress: PlaceProgress) => void;
   delete: (id: number) => void;
@@ -103,4 +105,29 @@ export type SavedMarkersState = {
   listIconOverrides: Record<string, string>;
   listColorOverrides: Record<string, { color: string; bg: string }>;
   loadError: string | null;
+};
+
+export type SavedPlaces = {
+  markers: SavedMarker[];
+  trips: SavedTrip[];
+  listCategories: SavedListCategory[];
+  loadError: string | null;
+  addSavedMarker: (markerDraft: NewSavedMarkerDraft) => void;
+  createSavedList: (name: string) => SavedListCategory;
+  renameSavedList: (listId: string, name: string) => void;
+  deleteSavedList: (listId: string) => void;
+  createTrip: (trip: { name: string; startDate: string; endDate: string }) => SavedTrip;
+  updateTrip: (id: number, trip: { name: string; startDate: string; endDate: string }) => void;
+  deleteTrip: (id: number) => void;
+  updateTripStops: (id: number, markerIds: number[]) => void;
+  updateSavedListIcon: (listId: string, emoji: string | null) => void;
+  updateSavedListColor: (
+    listId: string,
+    colors: { color: string; bg: string } | null
+  ) => void;
+  updateSavedMarker: (id: number, markerDraft: SavedMarkerDraft) => void;
+  updateSavedMarkerPhotos: (id: number, photos: string[]) => Promise<void>;
+  updateSavedMarkerProgress: (id: number, progress: PlaceProgress) => void;
+  deleteSavedMarker: (id: number) => Promise<void>;
+  reloadSavedMarkers: () => void;
 };

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PLACE_PROGRESS_LABELS } from '../constants/placeProgress.mjs';
+import { PLACE_LABELS, PLACE_VISITED_DATE_LABEL } from '../constants/messages.mjs';
 import { formatPlaceDate } from '../constants/placeDates.mjs';
 import { COLORS, FONT_SIZE, ICON_SIZE, RADII, SPACING } from '../constants/theme';
 import ListCategoryIcon from './ListCategoryIcon';
@@ -61,7 +62,7 @@ export default function PlaceDetailsModal({ place, category, onClose, onEdit }) 
             </View>
             <TouchableOpacity
               accessibilityRole="button"
-              accessibilityLabel="Close place details"
+              accessibilityLabel={PLACE_LABELS.closeDetails}
               onPress={onClose}
               style={styles.closeButton}
             >
@@ -77,7 +78,7 @@ export default function PlaceDetailsModal({ place, category, onClose, onEdit }) 
           </View>
           {place.visitedAt ? (
             <Text style={styles.visitDate}>
-              Visited on {formatPlaceDate(place.visitedAt)}
+              {PLACE_VISITED_DATE_LABEL(formatPlaceDate(place.visitedAt))}
             </Text>
           ) : null}
 
@@ -97,7 +98,7 @@ export default function PlaceDetailsModal({ place, category, onClose, onEdit }) 
               style={styles.editButton}
             >
               <MaterialIcons name="edit" size={ICON_SIZE.small} color={COLORS.white} />
-              <Text style={styles.editButtonText}>Edit place</Text>
+              <Text style={styles.editButtonText}>{PLACE_LABELS.edit}</Text>
             </TouchableOpacity>
           </View>
         </Pressable>
