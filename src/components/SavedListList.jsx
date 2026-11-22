@@ -10,8 +10,8 @@ import SavedListCard from './SavedListCard';
 import styles from './SavedListsPanel.styles';
 
 /**
- * @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} SavedPlace
- * @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number]} SavedListCategory
+ * @typedef {import('../types/domain').SavedMarker} SavedPlace
+ * @typedef {import('../types/domain').SavedListCategory} SavedListCategory
  */
 
 /**

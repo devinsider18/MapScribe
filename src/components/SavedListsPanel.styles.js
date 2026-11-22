@@ -194,13 +194,6 @@ export default StyleSheet.create({
     paddingVertical: SPACING.compact,
     paddingLeft: SPACING.widest,
   },
-  tripDateLabel: {
-    color: COLORS.textSubtle,
-    fontSize: FONT_SIZE.small,
-    fontWeight: '600',
-    marginTop: SPACING.md,
-    marginBottom: SPACING.xs,
-  },
   dialogOverlay: {
     flex: 1,
     justifyContent: 'center',

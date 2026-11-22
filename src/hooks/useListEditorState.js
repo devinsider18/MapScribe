@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-/** @typedef {ReturnType<typeof import('./useSavedMarkers').default>['markers'][number]} SavedPlace */
-/** @typedef {ReturnType<typeof import('./useSavedMarkers').default>['listCategories'][number]} SavedListCategory */
+/** @typedef {import('../types/domain').SavedMarker} SavedPlace */
+/** @typedef {import('../types/domain').SavedListCategory} SavedListCategory */
 /** @typedef {{ id: string, label: string, color: string, bg: string }} ListColorOption */
 
 export default function useListEditorState() {

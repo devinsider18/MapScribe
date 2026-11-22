@@ -18,9 +18,9 @@ import usePanelDrag from '../hooks/usePanelDrag';
 
 /**
  * @param {{
- *   trips: ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'],
- *   markers: ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'],
- *   createTrip: (trip: { name: string, startDate: string, endDate: string }) => ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'][number],
+ *   trips: import('../types/domain').SavedTrip[],
+ *   markers: import('../types/domain').SavedMarker[],
+ *   createTrip: (trip: { name: string, startDate: string, endDate: string }) => import('../types/domain').SavedTrip,
  *   updateTrip: (id: number, trip: { name: string, startDate: string, endDate: string }) => void,
  *   deleteTrip: (id: number) => void,
  *   updateTripStops: (id: number, markerIds: number[]) => void,
@@ -29,7 +29,7 @@ import usePanelDrag from '../hooks/usePanelDrag';
  *   onDrag: (distance: number) => void,
  *   onDragEnd: (distance: number, velocity: number) => void,
  *   onFocusPlace: (
- *     place: ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]
+ *     place: import('../types/domain').SavedMarker
  *   ) => void
  * }} props
  */
@@ -48,7 +48,7 @@ export default function TripsSection({
 }) {
   const [dialogVisible, setDialogVisible] = useState(false);
   const [editingTrip, setEditingTrip] = useState(
-    /** @type {ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'][number] | null} */ (null)
+    /** @type {import('../types/domain').SavedTrip | null} */ (null)
   );
   const [expandedTripId, setExpandedTripId] = useState(
     /** @type {number | null} */ (null)
@@ -58,7 +58,7 @@ export default function TripsSection({
   const [endDateText, setEndDateText] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [tripToDelete, setTripToDelete] = useState(
-    /** @type {ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'][number] | null} */ (null)
+    /** @type {import('../types/domain').SavedTrip | null} */ (null)
   );
   const dismissResponder = usePanelDrag(onDragStart, onDrag, onDragEnd);
 
@@ -78,7 +78,7 @@ export default function TripsSection({
   };
 
   /**
-   * @param {ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'][number]} trip
+   * @param {import('../types/domain').SavedTrip} trip
    */
   const openEditTrip = (trip) => {
     setEditingTrip(trip);
@@ -113,7 +113,7 @@ export default function TripsSection({
   };
 
   /**
-   * @param {ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'][number]} trip
+   * @param {import('../types/domain').SavedTrip} trip
    */
   const requestDeleteTrip = (trip) => {
     setTripToDelete(trip);
@@ -132,7 +132,7 @@ export default function TripsSection({
   };
 
   /**
-   * @param {ReturnType<typeof import('../hooks/useSavedMarkers').default>['trips'][number]} trip
+   * @param {import('../types/domain').SavedTrip} trip
    * @param {number[]} markerIds
    */
   const changeStops = (trip, markerIds) => {

@@ -15,8 +15,8 @@ import {
 
 /**
  * @param {{
- *   markers: ReturnType<typeof import('./useSavedMarkers').default>['markers'],
- *   editingPlace: ReturnType<typeof import('./useSavedMarkers').default>['markers'][number] | null,
+ *   markers: import('../types/domain').SavedMarker[],
+ *   editingPlace: import('../types/domain').SavedMarker | null,
  *   deleteSavedList: (listId: string) => void,
  *   deleteSavedMarker: (id: number) => Promise<void>,
  *   closeEditor: () => void,
@@ -33,7 +33,7 @@ export default function useSavedListActions({
   setEditError,
   setDeleteDialog,
 }) {
-  /** @param {ReturnType<typeof import('./useSavedMarkers').default>['listCategories'][number]} category */
+  /** @param {import('../types/domain').SavedListCategory} category */
   const requestDeleteList = (category) => {
     if (markers.some((marker) => marker.listType === category.id)) {
       Alert.alert(
@@ -60,7 +60,7 @@ export default function useSavedListActions({
     });
   };
 
-  /** @param {ReturnType<typeof import('./useSavedMarkers').default>['markers'][number]} place */
+  /** @param {import('../types/domain').SavedMarker} place */
   const requestDeletePlace = (place) => {
     setDeleteDialog({
       title: DELETE_PLACE_TITLE,

@@ -7,12 +7,12 @@ import {
 import { formatPlaceDate, parsePlaceDate } from '../constants/placeDates.mjs';
 import SavePlaceModal from './SavePlaceModal';
 
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} SavedPlace */
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number]} SavedListCategory */
+/** @typedef {import('../types/domain').SavedMarker} SavedPlace */
+/** @typedef {import('../types/domain').SavedListCategory} SavedListCategory */
 
 /**
  * @param {{
- *   savedPlaces: ReturnType<typeof import('../hooks/useSavedMarkers').default>,
+ *   savedPlaces: import('../types/domain').SavedPlaces,
  *   listCategories: SavedListCategory[],
  *   state: ReturnType<typeof import('../hooks/useListEditorState').default>,
  *   onDeletePlace: (place: SavedPlace) => void

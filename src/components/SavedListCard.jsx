@@ -10,7 +10,7 @@ import ListCategoryIcon from './ListCategoryIcon';
 import PlacePhotoGallery from './PlacePhotoGallery';
 import styles from './SavedListsPanel.styles';
 
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} SavedPlace */
+/** @typedef {import('../types/domain').SavedMarker} SavedPlace */
 
 /**
  * @param {{

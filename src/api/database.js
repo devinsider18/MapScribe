@@ -1,6 +1,4 @@
 import * as SQLite from 'expo-sqlite';
-import { DEFAULT_LIST_TYPE } from '../constants/listCategories';
-import { PLACE_PROGRESS } from '../constants/placeProgress.mjs';
 import { parseCustomListId } from '../constants/listIds.mjs';
 import {
   DOMAIN_ERRORS,
@@ -28,9 +26,9 @@ export function initDatabase() {
         latitude REAL NOT NULL,
         longitude REAL NOT NULL,
         title TEXT,
-        listType TEXT DEFAULT '${DEFAULT_LIST_TYPE}',
+        listType TEXT DEFAULT 'want_to_go',
         photos TEXT NOT NULL DEFAULT '[]',
-        progress TEXT NOT NULL DEFAULT '${PLACE_PROGRESS.unvisited}',
+        progress TEXT NOT NULL DEFAULT 'unvisited',
         notes TEXT NOT NULL DEFAULT '',
         visitedAt TEXT
       );
@@ -68,15 +66,13 @@ export function initDatabase() {
 
     const columns = db.getAllSync('PRAGMA table_info(markers)');
     if (!columns.some((column) => column.name === 'listType')) {
-      db.execSync(`ALTER TABLE markers ADD COLUMN listType TEXT DEFAULT '${DEFAULT_LIST_TYPE}';`);
+      db.execSync("ALTER TABLE markers ADD COLUMN listType TEXT DEFAULT 'want_to_go';");
     }
     if (!columns.some((column) => column.name === 'photos')) {
       db.execSync("ALTER TABLE markers ADD COLUMN photos TEXT NOT NULL DEFAULT '[]';");
     }
     if (!columns.some((column) => column.name === 'progress')) {
-      db.execSync(
-        `ALTER TABLE markers ADD COLUMN progress TEXT NOT NULL DEFAULT '${PLACE_PROGRESS.unvisited}';`
-      );
+      db.execSync("ALTER TABLE markers ADD COLUMN progress TEXT NOT NULL DEFAULT 'unvisited';");
     }
     if (!columns.some((column) => column.name === 'notes')) {
       db.execSync("ALTER TABLE markers ADD COLUMN notes TEXT NOT NULL DEFAULT '';");

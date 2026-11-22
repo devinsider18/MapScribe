@@ -110,7 +110,7 @@ MapScribe/
 │   │   ├── messages.mjs           # All user-facing strings
 │   │   └── ...                    # Domain constants (categories, icons, etc.)
 │   ├── hooks/
-│   │   ├── useSavedMarkers.js     # Central state hook (markers, lists, trips)
+│   │   ├── useSavedMarkers.ts     # Central state hook (markers, lists, trips)
 │   │   ├── useMapLocation.js      # Geolocation with permission handling
 │   │   └── ...                    # Panel drag, delete dialogs, editor state
 │   ├── models/

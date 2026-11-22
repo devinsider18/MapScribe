@@ -7,9 +7,9 @@ import ListCategoryIcon from './ListCategoryIcon';
 
 /**
  * @param {{
- *   markers: ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'],
+ *   markers: import('../types/domain').SavedMarker[],
  *   onMarkerPress: (
- *     marker: ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]
+ *     marker: import('../types/domain').SavedMarker
  *   ) => void,
  *   listCategories?: Array<{
  *     id: string,

@@ -13,7 +13,7 @@ import {
   EditListNameDialog,
 } from './SavedListsDialogs';
 
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number]} SavedListCategory */
+/** @typedef {import('../types/domain').SavedListCategory} SavedListCategory */
 
 /**
  * @param {{

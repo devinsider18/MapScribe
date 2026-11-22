@@ -203,3 +203,12 @@ export const PLACE_VISITED_DATE_LABEL = (date) => `Visited on ${date}`;
 export const LIST_PLACE_COUNT_LABEL = (count) => `${count} ${count === 1 ? 'place' : 'places'}`;
 /** @param {number} count */
 export const TRIP_STOP_COUNT_LABEL = (count) => `${count} ${count === 1 ? 'stop' : 'stops'}`;
+
+export const CATEGORY_LABELS = {
+  wantToGo: 'Want to go',
+  favorites: 'Favorites',
+  starredPlaces: 'Starred places',
+  labeled: 'Labeled',
+  travelPlans: 'Travel Plans',
+  savedTrips: 'Saved trips',
+};

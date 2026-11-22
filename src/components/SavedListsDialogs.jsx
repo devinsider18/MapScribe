@@ -16,8 +16,8 @@ import ListColorPicker from './ListColorPicker';
 import ListEmojiPicker from './ListEmojiPicker';
 import styles from './SavedListsPanel.styles';
 
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} SavedPlace */
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number]} SavedListCategory */
+/** @typedef {import('../types/domain').SavedMarker} SavedPlace */
+/** @typedef {import('../types/domain').SavedListCategory} SavedListCategory */
 /** @typedef {{ id: string, label: string, color: string, bg: string }} ListColorOption */
 
 /** @param {{ visible: boolean, name: string, errorMessage: string, onNameChange: (name: string) => void, onClose: () => void, onSave: () => void }} props */

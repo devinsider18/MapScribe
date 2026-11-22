@@ -139,17 +139,6 @@ test('loads saved markers and applies the default list to legacy rows', () => {
     ],
   });
 
-  test('loads saved markers without initializing storage', () => {
-    const storage = createStorage({
-      markers: [{ id: 8, latitude: 51.5, longitude: -0.1, title: 'Museum' }],
-    });
-    storage.initialize = () => {
-      throw new Error('schema initialization should not run during a read');
-    };
-
-    assert.equal(loadSavedMarkers(storage, 'want_to_go').length, 1);
-  });
-
   assert.deepEqual(loadSavedMarkers(storage, 'want_to_go'), [
     {
       id: 8,
@@ -172,6 +161,17 @@ test('loads saved markers and applies the default list to legacy rows', () => {
       visitedAt: '2024-06-10',
     },
   ]);
+});
+
+test('loads saved markers without initializing storage', () => {
+  const storage = createStorage({
+    markers: [{ id: 8, latitude: 51.5, longitude: -0.1, title: 'Museum' }],
+  });
+  storage.initialize = () => {
+    throw new Error('schema initialization should not run during a read');
+  };
+
+  assert.equal(loadSavedMarkers(storage, 'want_to_go').length, 1);
 });
 
 test('loads corrupted photo JSON as an empty gallery', () => {

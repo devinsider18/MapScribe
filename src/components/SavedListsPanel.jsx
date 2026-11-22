@@ -17,12 +17,12 @@ import SavedListsPanelHandle from './SavedListsPanelHandle';
 import SavedListsSearchHeader from './SavedListsSearchHeader';
 import styles from './SavedListsPanel.styles';
 
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} SavedPlace */
-/** @typedef {ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number]} SavedListCategory */
+/** @typedef {import('../types/domain').SavedMarker} SavedPlace */
+/** @typedef {import('../types/domain').SavedListCategory} SavedListCategory */
 
 /**
  * @param {{
- *   savedPlaces: ReturnType<typeof import('../hooks/useSavedMarkers').default>,
+ *   savedPlaces: import('../types/domain').SavedPlaces,
  *   filters: { listType: string, progress: string },
  *   onFocusPlace: (place: SavedPlace) => void,
  *   onDismiss: () => void,

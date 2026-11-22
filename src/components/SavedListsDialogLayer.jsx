@@ -4,17 +4,17 @@ import SavedPlaceEditorDialog from './SavedPlaceEditorDialog';
 
 /**
  * @param {{
- *   savedPlaces: ReturnType<typeof import('../hooks/useSavedMarkers').default>,
- *   listCategories: ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'],
+ *   savedPlaces: import('../types/domain').SavedPlaces,
+ *   listCategories: import('../types/domain').SavedListCategory[],
  *   state: ReturnType<typeof import('../hooks/useListEditorState').default>,
  *   deleteDialog: { title: string, message: string, onConfirm: () => void } | null,
  *   onDeleteDialogClose: () => void,
  *   onDeleteDialogConfirm: () => void,
- *   onCreateList: (name: string) => ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number],
+ *   onCreateList: (name: string) => import('../types/domain').SavedListCategory,
  *   onRenameList: (listId: string, name: string) => void,
  *   updateSavedListIcon: (listId: string, emoji: string | null) => void,
  *   updateSavedListColor: (listId: string, colors: { color: string, bg: string } | null) => void,
- *   onDeletePlace: (place: ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]) => void
+ *   onDeletePlace: (place: import('../types/domain').SavedMarker) => void
  * }} props
  */
 export default function SavedListsDialogLayer({

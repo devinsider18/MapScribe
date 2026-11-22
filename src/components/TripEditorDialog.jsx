@@ -12,7 +12,7 @@ import {
 import { ACTION_LABELS, TRIP_LABELS } from '../constants/messages.mjs';
 import { COLORS, INPUT_LIMITS, SPACING } from '../constants/theme';
 import DatePickerField from './DatePickerField';
-import styles from './SavedListsPanel.styles';
+import styles from './TripsSection.styles';
 
 /** @param {{ visible: boolean, editing: boolean, name: string, startDate: string, endDate: string, errorMessage: string, onNameChange: (name: string) => void, onStartDateChange: (startDate: string) => void, onEndDateChange: (endDate: string) => void, onClose: () => void, onSave: () => void }} props */
 export default function TripEditorDialog({

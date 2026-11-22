@@ -18,8 +18,8 @@ import PlacePhotoGallery from './PlacePhotoGallery';
 
 /**
  * @param {{
- *   place: ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number] | null,
- *   category: ReturnType<typeof import('../hooks/useSavedMarkers').default>['listCategories'][number],
+ *   place: import('../types/domain').SavedMarker | null,
+ *   category: import('../types/domain').SavedListCategory,
  *   onClose: () => void,
  *   onEdit: () => void
  * }} props

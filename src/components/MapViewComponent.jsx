@@ -64,11 +64,11 @@ const EMPTY_MODAL_STATE = {
 
 /**
  * @param {{
- *   savedPlaces: ReturnType<typeof import('../hooks/useSavedMarkers').default>,
+ *   savedPlaces: import('../types/domain').SavedPlaces,
  *   filters: { listType: string, progress: string },
  *   onFiltersChange: (filters: { listType: string, progress: string }) => void,
  *   focusPlace: (
- *     ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]
+ *     import('../types/domain').SavedMarker
  *     & { focusKey: number }
  *   ) | null,
  *   onFocusPlaceHandled: () => void,
@@ -146,7 +146,7 @@ export default function MapViewComponent({
   }, [currentLocation]);
 
   /**
-   * @param {ReturnType<typeof import('../hooks/useSavedMarkers').default>['markers'][number]} marker
+   * @param {import('../types/domain').SavedMarker} marker
    */
   const handleMarkerPress = (marker) => {
     setSaveError('');
